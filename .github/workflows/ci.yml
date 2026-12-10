@@ -3,7 +3,7 @@ name: ci
 # 基础门禁三件套：lint / test / build（与 release 流水线独立）
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 permissions:
