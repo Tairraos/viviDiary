@@ -47,3 +47,4 @@
 | 2026-12-10 | 建立本文件，写入框架判定 = Tauri 及依据 | §3.3 要求判定结果与依据落盘 |
 | 2026-12-10 | 记录问 1 = 是、问 3 = 直接正式发布，问 2 待答 | 用户 14:12 答复，逐条提问进行中 |
 | 2026-12-10 | 问 2 = 仅 mac / arm64 落定；生成 `ci.yml` 与 `release.yml` | 用户 14:19 答复，三问齐备 |
+| 2026-12-10 | 本地验证通过：`tauri build --bundles app` 产出 4.19 MiB `viviDiary.app`，arm64 thin，`LSMinimumSystemVersion=13.0`，ad-hoc 签名成功 | 构建链路可复现，release 流水线的前提成立 |

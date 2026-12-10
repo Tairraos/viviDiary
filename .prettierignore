@@ -1,0 +1,19 @@
+# 构建产物与依赖
+dist/
+build/
+node_modules/
+src-tauri/target/
+release/
+
+# 锁文件与二进制
+pnpm-lock.yaml
+*.icns
+*.ico
+*.png
+
+# 文档不改格式（避免 diff 噪声）
+docs/
+*.md
+
+# 本地私有
+prompr-history.txt

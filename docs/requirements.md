@@ -144,19 +144,34 @@ attachments:
 
 ## 12. 未决问题
 
-已决（2026-12-10）：前端框架 = Svelte 5；编辑器 = Milkdown；包管理器 = pnpm；字体 = 系统字体 + 导入字体文件；GitHub CI = 生成（详见 §13）。
+**本节已清空。** 截至 2026-12-10 14:19，全部决策已定并落盘：
 
-仍待确认：
+| 事项 | 结论 | 落盘位置 |
+|---|---|---|
+| 前端框架 | Svelte 5 | `core-beliefs.md` §二 |
+| 编辑器 | Milkdown | 同上 |
+| 包管理器 | pnpm | 同上 |
+| 字体 | 系统字体 + 导入字体文件 | 同上 |
+| GitHub CI | 生成，仅 `workflow_dispatch` | `docs/CI.md` §2 |
+| CI 平台与架构 | 仅 macOS arm64 | `docs/CI.md` §2 问 2 |
+| Release 方式 | 直接正式发布 | `docs/CI.md` §2 问 3 |
+| 清理范围 | §13.3 三级清单（保留可复用缓存） | §13.3 |
 
-1. CI 目标平台与架构：仅 mac（arm64 / x86_64 / universal 三者选一或组合）
-2. 本地构建清理范围（见 §13.3 的三级清单，需确认是否照此执行）
+后续新增未决事项请追加到本表下方并标注提出日期，不要散落在对话里。
+
+### 实现期待定（不阻塞开工）
+
+| 事项 | 当前临时决定 |
+|---|---|
+| App 显示名 / bundle identifier | `viviDiary` / `com.xiaole.vividiary`（可在 `tauri.conf.json` 一处改） |
+| 应用图标 | 先用占位图跑通构建，视觉稿后续替换 |
 
 ## 13. 发布与版本流程（2026-12-10 新增）
 
 ### 13.1 版本号
 
 - 采用 SemVer，起步 `0.1.0`。
-- **每次交付型会话结束前必须 patch +1**（如 `0.1.3` → `0.1.4`），三处同步：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
+- **构建条件满足后**，每次交付型会话结束前 patch +1（如 `0.1.3` → `0.1.4`），三处同步：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。构建条件未满足时只提交不 bump，见 §13.5。
 - 里程碑（阶段 A–G 每完成一个）由用户确认后 minor +1。
 - 版本号是发布链路的唯一事实来源：CI 的 guard job 必须校验 tag 与三处版本号一致，不一致即失败。
 
