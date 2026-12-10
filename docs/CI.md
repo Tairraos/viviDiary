@@ -1,0 +1,49 @@
+# CI 配置决定
+
+## 1. 框架判定
+
+- **判定结果**：Tauri
+- **判定依据**（新建项目不扫描文件，读 §3.2 技术栈结论）：
+  - 技术栈结论原文：`docs/design-docs/core-beliefs.md` §二 —— 「框架：Tauri 2 + Svelte 5」「语言：Rust + TypeScript」「构建方式：Vite → tauri build」
+  - 用户确认记录：2026-12-10 用户原话「基于 tauri 打包，mac 使用即可」；2026-12-10 14:07 确认前端框架为 Svelte 5
+- **判定日期**：2026-12-10
+
+## 2. 交互确认记录（仅 Tauri 填写）
+
+> 按 §3.4 逐条提问，一条一答，未答完前不生成任何 `.github/workflows/` 文件。
+
+| 问题 | 用户回答 | 时间 |
+|---|---|---|
+| 问 1：是否生成 GitHub CI 配置 | **是** —— 原话「要提供 github ci」 | 2026-12-10 14:12 |
+| 问 2：CI build 目标平台（多选 windows / mac / ubuntu） | **仅 mac（arm64）** —— 原话「只产生 arm64 dmg」；不配 windows / ubuntu，不做 x86_64 与 universal | 2026-12-10 14:19 |
+| 问 3：Release 直接发布 / 先出 draft | **直接正式发布** —— 原话「直接 build release」 | 2026-12-10 14:12 |
+
+**附加决定（用户同轮提出，已落盘 `docs/requirements.md` §13）**：
+
+- 版本号：SemVer 起步 `0.1.0`，每次交付型会话结束前 patch +1，同步 `package.json` / `Cargo.toml` / `tauri.conf.json` 三处。
+- 本地发布：每次会话完成后 `pnpm release:local` 出 `.app` 到仓库根 `release/`，保留最近 5 个版本。
+- 构建后清理：按 L1 / L2 / L3 三级执行，`target/release/deps` 等可复用缓存不清理。
+- CI 触发：**仅 `workflow_dispatch` 手动触发**，不做 push 自动触发；产物 `.dmg`，直接正式发布。
+
+## 3. 落地说明
+
+**三问已答完，workflow 已生成。**
+
+| workflow | 触发 | 作用 |
+|---|---|---|
+| `.github/workflows/ci.yml` | `push` 到 main、`pull_request` | 基础门禁三件套：lint（format:check + eslint）/ test（arch + vitest）/ build（vite build + cargo check）。不产出发行物 |
+| `.github/workflows/release.yml` | **仅 `workflow_dispatch`**（显式要求时手动触发） | guard 校验版本 → macOS arm64 构建 → `.dmg` → 直接正式发布 |
+
+- **目标平台对应**：单 job `build-macos-arm64`，`runs-on: macos-14`，`--target aarch64-apple-darwin --bundles dmg`。matrix 中不存在 windows / ubuntu 行，也不做 x86_64 与 universal。
+- **发布方式对应**：`releaseDraft: false`（直接正式发布）。guard job 内不存在 `--draft=false` 之类的草稿转正兜底。
+- **版本一致性**：`scripts/guard-version.mjs` 校验 `package.json` == `Cargo.toml[package].version` == `tauri.conf.json.version` == 手动输入的 version，任一不等直接失败。
+- **签名状态**：无 Apple 开发者证书，CI 产物未签名、未公证。首次打开需右键 → 打开。已在 Release 说明中写明。
+- **推送不自动发布**：release.yml 没有 `push` 触发器。tag 由 tauri-action 在发布时按 `tagName` 创建。
+
+## 4. 变更历史
+
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-10 | 建立本文件，写入框架判定 = Tauri 及依据 | §3.3 要求判定结果与依据落盘 |
+| 2026-12-10 | 记录问 1 = 是、问 3 = 直接正式发布，问 2 待答 | 用户 14:12 答复，逐条提问进行中 |
+| 2026-12-10 | 问 2 = 仅 mac / arm64 落定；生成 `ci.yml` 与 `release.yml` | 用户 14:19 答复，三问齐备 |

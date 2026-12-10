@@ -1,0 +1,28 @@
+{
+  "name": "vivdiary",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "macOS 本地优先的 Markdown 日记应用（Tauri 2 + Svelte 5）",
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:unit": "vitest run",
+    "test": "pnpm arch && pnpm test:unit",
+    "arch": "node scripts/check-arch.mjs",
+    "guard:version": "node scripts/guard-version.mjs",
+    "release:local": "node scripts/release.mjs",
+    "clean:l1": "rm -rf dist node_modules/.vite",
+    "clean:all": "rm -rf dist node_modules/.vite src-tauri/target"
+  }
+}
