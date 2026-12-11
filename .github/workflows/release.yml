@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "要发布的版本号，必须与 package.json / Cargo.toml / tauri.conf.json 完全一致，例如 0.1.3"
+        description: '要发布的版本号，必须与 package.json / Cargo.toml / tauri.conf.json 完全一致，例如 0.1.3'
         required: true
         type: string
 
@@ -74,7 +74,7 @@ jobs:
         with:
           tagName: v${{ needs.guard.outputs.version }}
           releaseName: viviDiary v${{ needs.guard.outputs.version }}
-          releaseBody: "macOS arm64 安装包（.dmg）。未签名，首次打开需右键 → 打开。"
+          releaseBody: 'macOS arm64 安装包（.dmg）。未签名，首次打开需右键 → 打开。'
           releaseDraft: false
           prerelease: false
           args: --target aarch64-apple-darwin --bundles dmg

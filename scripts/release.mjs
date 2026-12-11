@@ -7,7 +7,16 @@
 // 决策依据：docs/requirements.md §13
 
 import { execSync, spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync, existsSync, mkdirSync, cpSync, rmSync, readdirSync, statSync } from 'node:fs'
+import {
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  cpSync,
+  rmSync,
+  readdirSync,
+  statSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 const ROOT = process.cwd()
@@ -129,5 +138,7 @@ for (const dir of candidates) {
 console.log('L1 清理完成（dist/、残留 dmg）')
 
 // ---------- 6. L2 清理：超过 500MB 的缓存 ----------
-console.log('提示：L2 缓存清理请按需执行 pnpm clean:l2（target/release 的 deps 与 fingerprint 不清理）')
+console.log(
+  '提示：L2 缓存清理请按需执行 pnpm clean:l2（target/release 的 deps 与 fingerprint 不清理）',
+)
 console.log(`DONE viviDiary ${version} → release/${appName}`)
