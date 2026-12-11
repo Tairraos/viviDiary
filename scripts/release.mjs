@@ -96,17 +96,34 @@ function setCargoVersion(version) {
 }
 
 // ---------- 1. 版本号 ----------
+// 幂等规则：**只相对「已提交的版本」升一级**。
+// 同一个未提交的版本号被跑两次（重复执行脚本、重跑构建）时，第二次只重新构建、
+// 不再往上跳 —— 否则会白白吃掉一个版本号，release/ 里还会多出一个从没提交过的产物。
+function committedVersion() {
+  try {
+    const raw = execSync('git show HEAD:package.json', { encoding: 'utf8' })
+    return JSON.parse(raw).version
+  } catch {
+    return null
+  }
+}
+
 let version = readJson(PKG).version
 if (shouldBump) {
-  version = bumpVersion(version, bumpKind)
-  const pkg = readJson(PKG)
-  pkg.version = version
-  writeJson(PKG, pkg)
-  const tauri = readJson(TAURI)
-  tauri.version = version
-  writeJson(TAURI, tauri)
-  setCargoVersion(version)
-  console.log(`版本号 → ${version}（package.json / Cargo.toml / tauri.conf.json 三处已同步）`)
+  const base = committedVersion()
+  if (base && base === version) {
+    version = bumpVersion(version, bumpKind)
+    const pkg = readJson(PKG)
+    pkg.version = version
+    writeJson(PKG, pkg)
+    const tauri = readJson(TAURI)
+    tauri.version = version
+    writeJson(TAURI, tauri)
+    setCargoVersion(version)
+    console.log(`版本号 → ${version}（package.json / Cargo.toml / tauri.conf.json 三处已同步）`)
+  } else {
+    console.log(`版本号 ${version} 已是本轮的升版结果（已提交版本 ${base ?? '未知'}），不再往上跳`)
+  }
 } else {
   console.log(`版本号保持 ${version}（--no-bump）`)
 }

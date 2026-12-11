@@ -194,7 +194,8 @@ attachments:
 
 ### 13.2 本地发布（每次会话完成都做）
 
-1. `pnpm release:local` → 自动 patch bump 版本 → `pnpm tauri build --bundles app` → 把 `.app` 复制到仓库根 `release/`，命名 `viviDiary_<version>_<arch>.app`。
+1. `pnpm release:local` → patch bump 版本 → `pnpm tauri build --bundles app` → 把 `.app` 复制到仓库根 `release/`，命名 `viviDiary_<version>_<arch>.app`。
+   bump **只相对已提交的版本升一级**：工作区版本号已经比 `HEAD` 高时（上一轮升了还没提交、或脚本被跑了两遍）只重建，不再往上跳。
 2. 本地**不出 dmg**（dmg 只由 CI 在显式要求时产出）。
 3. `release/` 保留最近 **5** 个版本，更早的自动清理。
 4. `release/` 进 `.gitignore`，不进仓库（二进制不进版本库）。
