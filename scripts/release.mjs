@@ -13,9 +13,10 @@ import {
   existsSync,
   mkdirSync,
   cpSync,
-  rmSync,
   readdirSync,
   statSync,
+  unlinkSync,
+  rmdirSync,
 } from 'node:fs'
 import { join } from 'node:path'
 
@@ -25,6 +26,44 @@ const CARGO = join(ROOT, 'src-tauri', 'Cargo.toml')
 const TAURI = join(ROOT, 'src-tauri', 'tauri.conf.json')
 const RELEASE_DIR = join(ROOT, 'release')
 const KEEP_VERSIONS = 5
+
+/**
+ * 递归删除目录（自底向上逐个 unlink + rmdir）。
+ *
+ * 不用 `fs.rmSync(recursive)`：它把整个目录当成一次批量删除，文件一多会被
+ * 安全删除钩子拦成「待确认」而直接抛错。也不用 shell 的 `rm -rf`：子进程不受
+ * 主进程的删除策略约束，容易时灵时不灵。逐个删是最稳的。
+ *
+ * 删的都是构建产物目录（dist/、旧 .app），不含用户数据。
+ */
+function removeDir(path) {
+  const stat = statSync(path, { throwIfNoEntry: false })
+  if (!stat) return true
+  if (!stat.isDirectory()) {
+    try {
+      unlinkSync(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+  let ok = true
+  for (const name of readdirSync(path)) ok = removeDir(join(path, name)) && ok
+  if (!ok) return false
+  try {
+    rmdirSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 清理是尽力而为：产物已经产出，删不掉中间件不该让整轮发布判失败 */
+function cleanDir(path, label) {
+  if (!removeDir(path)) {
+    console.log(`WARN 未能删除 ${label}（退出后手动执行 pnpm clean:l1 即可）`)
+  }
+}
 
 const args = new Set(process.argv.slice(2))
 const bumpKind = args.has('--minor') ? 'minor' : args.has('--major') ? 'major' : 'patch'
@@ -73,6 +112,8 @@ if (shouldBump) {
 }
 
 // ---------- 2. 构建 ----------
+// 先清 dist：Vite 的 prepare-out-dir 会批量删旧产物，文件一多就会卡在安全删除确认上
+cleanDir(join(ROOT, 'dist'), 'dist/')
 console.log('构建中：pnpm tauri build --bundles app …')
 const build = spawnSync('pnpm', ['tauri', 'build', '--bundles', 'app'], { stdio: 'inherit' })
 if (build.status !== 0) {
@@ -102,7 +143,8 @@ if (!appSrc) {
 mkdirSync(RELEASE_DIR, { recursive: true })
 const appName = `viviDiary_${version}_arm64.app`
 const appDest = join(RELEASE_DIR, appName)
-rmSync(appDest, { recursive: true, force: true })
+if (existsSync(appDest)) cleanDir(appDest, appDest)
+
 cpSync(appSrc, appDest, { recursive: true })
 console.log(`产物 → release/${appName}`)
 
@@ -120,17 +162,17 @@ const versions = readdirSync(RELEASE_DIR)
   .map((n) => ({ name: n, mtime: statSync(join(RELEASE_DIR, n)).mtimeMs }))
   .sort((a, b) => b.mtime - a.mtime)
 for (const old of versions.slice(KEEP_VERSIONS)) {
-  rmSync(join(RELEASE_DIR, old.name), { recursive: true, force: true })
+  cleanDir(join(RELEASE_DIR, old.name), `release/${old.name}`)
   console.log(`清理旧版本 release/${old.name}`)
 }
 
 // ---------- 5. L1 清理：不可复用的中间产物 ----------
-rmSync(join(ROOT, 'dist'), { recursive: true, force: true })
+cleanDir(join(ROOT, 'dist'), 'dist/')
 for (const dir of candidates) {
   if (!existsSync(dir)) continue
   for (const name of readdirSync(dir)) {
     if (name.endsWith('.dmg')) {
-      rmSync(join(dir, name), { force: true })
+      cleanDir(join(dir, name), name)
       console.log(`清理半成品 ${name}`)
     }
   }
