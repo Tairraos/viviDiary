@@ -76,6 +76,18 @@ export function heatLevel(count: number): number {
   return 4
 }
 
+/** 日历年份下界：日记不可能早于 2000 年 */
+export const CALENDAR_MIN_YEAR = 2000
+
+/**
+ * 日历可选年份区间：2000 年 → 下个月所在的年份。
+ * 也就是说只有到了 12 月，明年才会出现在选择器里（11 月看不到明年）。
+ */
+export function calendarYearRange(now: Date = new Date()): { min: number; max: number } {
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+  return { min: CALENDAR_MIN_YEAR, max: Math.max(CALENDAR_MIN_YEAR, next.getFullYear()) }
+}
+
 export function monthLabel(mm: string): string {
   return `${Number(mm)} 月`
 }
