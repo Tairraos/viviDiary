@@ -2,6 +2,7 @@
   import { assetUrl } from '../repo/ipc.ts'
   import type { Attachment } from '../types/models'
   import { formatBytes } from '../types/date'
+  import Icon from './Icon.svelte'
 
   interface Props {
     attachments: Attachment[]
@@ -33,7 +34,10 @@
   <header>
     <span class="title">附件</span>
     <span class="count">{attachments.length}</span>
-    <button class="add" onclick={onpick} title="从本地选择图片或视频">＋ 添加</button>
+    <button class="add" onclick={onpick} title="从本地选择图片或视频">
+      <Icon name="plus" size={13} />
+      添加
+    </button>
   </header>
 
   {#if attachments.length === 0}
@@ -108,6 +112,9 @@
   }
 
   .add {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     margin-left: auto;
     padding: 3px 9px;
     border: 1px solid var(--border);
