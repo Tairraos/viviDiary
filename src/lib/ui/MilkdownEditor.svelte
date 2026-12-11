@@ -48,9 +48,10 @@
             onchange(markdown)
           })
         })
-        // 下划线要自己带 schema 与序列化规则，必须在 create 之前挂上
-        // $remark 返回的是 [options, plugin] 组合，这里只需要里面的插件本体
-        instance.editor.use([underlineMark, underlineRemark.plugin])
+        // 下划线要自己带 schema 与序列化规则，必须在 create 之前挂上。
+        // $remark 返回的是 [options 上下文, 插件] 这个组合体，两个都得注入——
+        // 只传 .plugin 会让插件里 ctx.get(options.key) 找不到 "remarkUnderline" 上下文。
+        instance.editor.use([underlineMark, ...underlineRemark])
         await instance.create()
         if (disposed) {
           await instance.destroy()

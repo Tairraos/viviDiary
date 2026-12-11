@@ -22,7 +22,10 @@ interface MdastNode {
   children?: MdastNode[]
 }
 
-/** 只在行内文本里找 `<u>…</u>`；跨段落的闭合不处理，那种情况保留原样更安全 */
+/** 打开标签 `<u>`（允许带属性）与闭合标签 */
+const OPEN_U = () => /^<u(\s[^>]*)?>$/i
+const CLOSE_U = () => /^<\/u>$/i
+/** 纯文本里出现的 `<u>…</u>`：另一种写法（不同解析器行为不同，两条路都留着） */
 const U_PATTERN = () => /<u>(.+?)<\/u>/g
 
 /** 把一段纯文本按 `<u>…</u>` 切成 [文本, 下划线节点, 文本, …] */
@@ -41,16 +44,53 @@ function splitText(node: MdastNode): MdastNode[] {
   return out
 }
 
-function transform(node: MdastNode): void {
+/**
+ * 把成对的 `<u>` / `</u>`（mdast 里是两个内联 `html` 节点）夹住的内容包成一个 `u` 节点。
+ *
+ * 为什么要这一步：Milkdown 的 commonmark preset 认识 `html` 节点，内联 HTML 不会被降级成文本，
+ * 而是渲染成一个不可编辑的 HTML 芯片——只靠文本切分永远命中不到，界面上也就看不到下划线。
+ * 找不到配对（跨段落、写坏了）时原样保留，宁可显示成字面量也不猜。
+ */
+function pairUnderline(node: MdastNode): void {
   if (!node.children) return
+  const kids = node.children
   const next: MdastNode[] = []
-  for (const child of node.children) {
+  let i = 0
+  while (i < kids.length) {
+    const child = kids[i]
+    const value = (child.value ?? '').trim()
+    if (child.type === 'html' && OPEN_U().test(value)) {
+      let depth = 1
+      let j = i + 1
+      while (j < kids.length) {
+        const inner = kids[j]
+        const innerValue = (inner.value ?? '').trim()
+        if (inner.type === 'html' && OPEN_U().test(innerValue)) depth += 1
+        else if (inner.type === 'html' && CLOSE_U().test(innerValue)) {
+          depth -= 1
+          if (depth === 0) break
+        }
+        j += 1
+      }
+      if (j < kids.length) {
+        const wrapped: MdastNode = { type: U, children: kids.slice(i + 1, j) }
+        pairUnderline(wrapped)
+        next.push(wrapped)
+        i = j + 1
+        continue
+      }
+    }
     if (child.type === 'text' && child.value?.includes('<u>')) {
-      next.push(...splitText(child))
+      for (const piece of splitText(child)) {
+        if (piece.type !== U) pairUnderline(piece)
+        next.push(piece)
+      }
+      i += 1
       continue
     }
-    transform(child)
+    pairUnderline(child)
     next.push(child)
+    i += 1
   }
   node.children = next
 }
@@ -122,7 +162,7 @@ export const underlineRemark = $remark(
       }
 
       return (tree: MdastNode) => {
-        transform(tree)
+        pairUnderline(tree)
       }
     },
 )

@@ -77,6 +77,16 @@ function writeJson(p, obj) {
   writeFileSync(p, `${JSON.stringify(obj, null, 2)}\n`)
 }
 
+/**
+ * JSON.stringify 会把 `targets` / `icon` 这类数组展开成多行，而仓库的 prettier 要求折叠，
+ * 于是每发一次版 `pnpm format:check` 就红一次。写完版本号后立刻用 prettier 归一，
+ * 让「发布」不会把格式门禁弄脏。失败只告警：格式化不该挡住出包。
+ */
+function normalizeJson(...paths) {
+  const res = spawnSync('npx', ['prettier', '--write', ...paths], { stdio: 'ignore' })
+  if (res.status !== 0) console.log('WARN prettier 归一失败，发布后请手动执行 pnpm format')
+}
+
 function bumpVersion(v, kind) {
   const [major, minor, patch] = v.split('.').map(Number)
   if (kind === 'major') return `${major + 1}.0.0`
@@ -120,6 +130,7 @@ if (shouldBump) {
     tauri.version = version
     writeJson(TAURI, tauri)
     setCargoVersion(version)
+    normalizeJson(PKG, TAURI)
     console.log(`版本号 → ${version}（package.json / Cargo.toml / tauri.conf.json 三处已同步）`)
   } else {
     console.log(`版本号 ${version} 已是本轮的升版结果（已提交版本 ${base ?? '未知'}），不再往上跳`)
