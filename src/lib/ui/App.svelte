@@ -18,12 +18,34 @@
   let stopDrop: (() => void) | null = null
   let stopMenu: (() => void) | null = null
 
+  /**
+   * 启动加载最多等这么久就先把界面放出来。
+   * 反例：根目录在桌面/文稿下，macOS 首次会弹授权框，后端命令会一直等用户点掉；
+   * 这时若死等，界面就永远停在「正在载入…」，用户以为软件坏了。
+   */
+  const BOOT_TIMEOUT_MS = 4000
+
+  function bootTimeout(ms: number): Promise<'timeout'> {
+    return new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))
+  }
+
   onMount(async () => {
-    await settings.load()
-    if (settings.hasRoot) await workspace.refresh()
-    booting = false
-    // 窗口以 visible:false 启动，等首屏（主题/数据）就绪再显示，避免白闪
-    await revealWindow()
+    // 窗口以 visible:false 启动，等首屏（主题/数据）就绪再显示，避免白闪。
+    // 无论加载成功、抛错还是超时，都必须走到 show()：宁可直接看到报错界面，也不要「没有窗口」。
+    const boot = (async () => {
+      await settings.load()
+      if (settings.hasRoot) await workspace.refresh()
+    })()
+    // 超时后 boot 仍可能稍后成功（数据照样会通过 store 反应到界面），错误在这里就地消化
+    const settled = boot.catch((e) => console.error('[viviDiary] 启动加载失败', e))
+    try {
+      const winner = await Promise.race([settled, bootTimeout(BOOT_TIMEOUT_MS)])
+      if (winner === 'timeout')
+        console.warn('[viviDiary] 加载超时，先放行界面（可能仍在等系统授权）')
+    } finally {
+      booting = false
+      await revealWindow()
+    }
     stopDrop = await listenFileDrop()
     stopMenu = await listenMenu(act)
     workspace.startWatching()

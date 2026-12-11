@@ -1,6 +1,6 @@
 [package]
 name = "vividiary"
-version = "0.1.6"
+version = "0.1.7"
 description = "viviDiary — macOS 本地优先的 Markdown 日记应用"
 authors = ["xiaole"]
 edition = "2021"

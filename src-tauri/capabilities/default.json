@@ -3,5 +3,10 @@
   "identifier": "default",
   "description": "主窗口的默认权限集合。新增插件权限必须在这里显式声明，不允许在前端绕过。",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-start-dragging"
+  ]
 }

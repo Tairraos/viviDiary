@@ -88,6 +88,26 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // 兜底线程要在任何可能卡住的文件操作之前起来。
+            // Tauri 是先建配置文件里的窗口、再跑 setup，所以窗口对象此刻已经有了；
+            // 而 setup 里要碰用户的根目录（建骨架、授权 asset 协议），首次运行时
+            // macOS 可能弹出「访问桌面/文稿」授权框并**阻塞到用户点掉为止**——
+            // 那时若不提前铺好兜底，窗口就永远停在 visible:false，看起来像没启动。
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                if let Some(win) = handle.get_webview_window("main") {
+                    let visible = matches!(win.is_visible(), Ok(true));
+                    if visible {
+                        eprintln!("[viviDiary] 启动 3 秒检查：窗口已显示");
+                    } else {
+                        eprintln!("[viviDiary] 启动 3 秒检查：窗口仍隐藏，启用兜底 show()");
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                }
+            });
+
             let handles = build_menu(app.handle())?;
             app.manage(handles);
 
