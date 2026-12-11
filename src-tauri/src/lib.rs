@@ -1,29 +1,103 @@
-//! viviDiary 后端入口。依赖方向固定：命令层 → 数据层（fs / entry / image / attachment / index / versions）。
+//! viviDiary 后端入口。依赖方向固定：命令层 → 数据层（fs / entry / image / attachment / index / versions / history / pending）。
 
 pub mod attachment;
 pub mod commands_entry;
+pub mod commands_history;
 pub mod commands_maint;
 pub mod commands_media;
+pub mod commands_pending;
 pub mod commands_settings;
 pub mod entry;
 pub mod error;
 pub mod fs;
+pub mod history;
 pub mod image;
 pub mod index;
+pub mod pending;
 pub mod settings;
 pub mod state;
 pub mod versions;
 
-use tauri::Manager;
+use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::{Emitter, Manager, Wry};
+
+/// 需要运行时改状态的菜单项。`MenuItem` 内部是 Arc，克隆便宜，可以长期持有。
+pub struct MenuHandles {
+    pub download: MenuItem<Wry>,
+}
+
+fn build_menu(app: &tauri::AppHandle) -> tauri::Result<MenuHandles> {
+    let new_entry = MenuItemBuilder::with_id("new_entry", "新建今天")
+        .accelerator("CmdOrCtrl+N")
+        .build(app)?;
+    let save = MenuItemBuilder::with_id("save", "保存")
+        .accelerator("CmdOrCtrl+S")
+        .build(app)?;
+    let search = MenuItemBuilder::with_id("search", "搜索")
+        .accelerator("CmdOrCtrl+F")
+        .build(app)?;
+    let prefs = MenuItemBuilder::with_id("settings", "设置…")
+        .accelerator("CmdOrCtrl+,")
+        .build(app)?;
+    // 有未下载文件才亮起来；前端每次扫描后用 set_download_menu_enabled 校正
+    let download = MenuItemBuilder::with_id("download_all", "日记全量下载").build(app)?;
+    download.set_enabled(false)?;
+
+    let app_menu = SubmenuBuilder::new(app, "viviDiary")
+        .item(&PredefinedMenuItem::about(app, Some("关于 viviDiary"), None)?)
+        .separator()
+        .item(&PredefinedMenuItem::hide(app, Some("隐藏 viviDiary"))?)
+        .item(&PredefinedMenuItem::hide_others(app, Some("隐藏其他"))?)
+        .item(&PredefinedMenuItem::show_all(app, Some("全部显示"))?)
+        .separator()
+        .item(&PredefinedMenuItem::quit(app, Some("退出 viviDiary"))?)
+        .build()?;
+
+    let file_menu = SubmenuBuilder::new(app, "文件")
+        .item(&new_entry)
+        .item(&save)
+        .separator()
+        .item(&download)
+        .build()?;
+
+    let edit_menu = SubmenuBuilder::new(app, "编辑")
+        .item(&PredefinedMenuItem::undo(app, Some("撤销"))?)
+        .item(&PredefinedMenuItem::redo(app, Some("重做"))?)
+        .separator()
+        .item(&PredefinedMenuItem::cut(app, Some("剪切"))?)
+        .item(&PredefinedMenuItem::copy(app, Some("拷贝"))?)
+        .item(&PredefinedMenuItem::paste(app, Some("粘贴"))?)
+        .item(&PredefinedMenuItem::select_all(app, Some("全选"))?)
+        .build()?;
+
+    let view_menu = SubmenuBuilder::new(app, "视图")
+        .item(&search)
+        .item(&prefs)
+        .build()?;
+
+    let menu = MenuBuilder::new(app)
+        .items(&[&app_menu, &file_menu, &edit_menu, &view_menu])
+        .build()?;
+    app.set_menu(menu)?;
+
+    Ok(MenuHandles { download })
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            let handles = build_menu(app.handle())?;
+            app.manage(handles);
+
             let app_state = state::AppState::new(app.handle())?;
             app.manage(app_state);
             Ok(())
+        })
+        // 菜单点击只负责把 id 丢给前端，具体做什么由 UI 决定
+        .on_menu_event(|app, event| {
+            let _ = app.emit("vd:menu", event.id().0.clone());
         })
         .invoke_handler(tauri::generate_handler![
             commands_settings::get_settings,
@@ -53,6 +127,13 @@ pub fn run() {
             commands_maint::purge_trash,
             commands_maint::reveal_assets,
             commands_maint::entry_mtime,
+            commands_history::list_cloud_versions,
+            commands_history::read_cloud_version,
+            commands_history::restore_cloud_version,
+            commands_pending::scan_pending,
+            commands_pending::download_all_pending,
+            commands_pending::set_download_menu_enabled,
+            commands_pending::set_never_remind_download,
         ])
         .run(tauri::generate_context!())
         .expect("viviDiary 启动失败");

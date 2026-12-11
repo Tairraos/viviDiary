@@ -79,6 +79,7 @@ pub fn init_root(root: &Path) -> Result<()> {
     crate::fs::ensure_dir(&root.join("entries"))?;
     crate::fs::ensure_dir(&root.join("_trash"))?;
     crate::fs::ensure_dir(&root.join("_backup"))?;
+    crate::fs::ensure_dir(&root.join("_history"))?;
     Ok(())
 }
 
@@ -108,5 +109,6 @@ mod tests {
         assert!(dir.join("entries").is_dir());
         assert!(dir.join("_trash").is_dir());
         assert!(dir.join("_backup").is_dir());
+        assert!(dir.join("_history").is_dir());
     }
 }

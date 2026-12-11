@@ -27,12 +27,18 @@ fn render_current(state: &AppState, id: &str) -> Result<(String, String)> {
 }
 
 /// 会话结束时调用。内容没变则返回 None，不产生垃圾版本。
+///
+/// 顺带刷新云端周文件：同一周内只保留最后一次内容，所以这里覆盖写是设计好的行为。
+/// 周文件写失败不该影响本地快照，因此错误被吞掉（`_history` 只是可读的备份副本）。
 #[tauri::command]
 pub async fn snapshot_entry(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<Option<VersionMeta>> {
     let (_, text) = render_current(&state, &id)?;
+    if let Ok(root) = state.root() {
+        let _ = crate::history::write_weekly(&root, &id, &text);
+    }
     state.with_index(|index| versions::snapshot(index.conn(), &id, &text))
 }
 

@@ -24,6 +24,8 @@ pub struct Settings {
     pub last_entry_id: Option<String>,
     /// tree | calendar | search
     pub view_mode: String,
+    /// 启动时若发现未下载文件，弹窗里勾了「以后不提醒」
+    pub never_remind_download: bool,
 }
 
 impl Default for Settings {
@@ -36,6 +38,7 @@ impl Default for Settings {
             sidebar_width: 300,
             last_entry_id: None,
             view_mode: "tree".into(),
+            never_remind_download: false,
         }
     }
 }

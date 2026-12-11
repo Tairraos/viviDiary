@@ -10,6 +10,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub const ZSTD_LEVEL: i32 = 6;
+/// 本地最多保留的「周」版本数，与云端 `history::MAX_WEEKLY` 同口径
+pub const MAX_LOCAL_WEEKS: usize = 3;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct VersionMeta {
@@ -121,13 +123,23 @@ pub fn read(conn: &Connection, version_id: i64) -> Result<(String, String)> {
     Ok((entry_id, text))
 }
 
-/// GFS：24h 全留 / 7 天每天 1 / 30 天每周 1 / 之后每月 1 / pinned 永留。
+/// 保留策略（2026-12-11 按用户口径重定）：
+///
+/// | 时间 | 粒度 |
+/// |---|---|
+/// | ≤ 1 小时 | 只留最新（同小时内不堆版本） |
+/// | ≤ 1 天 | 每小时 1 个 |
+/// | ≤ 7 天 | 每天 1 个 |
+/// | 更早 | 每 ISO 周 1 个，最多 3 个周版本（跨度 ≤ 4 周） |
+///
+/// `pinned`（手动标记永久）的版本不参与清理，优先级高于上面所有规则。
 pub fn prune(conn: &Connection, entry_id: &str) -> Result<usize> {
-    let all = list(conn, entry_id)?;
+    let all = list(conn, entry_id)?; // 新 → 旧
     let now = chrono::Local::now();
     let mut keep: HashSet<i64> = HashSet::new();
-    let (mut days, mut weeks, mut months): (HashSet<String>, HashSet<String>, HashSet<String>) =
-        (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut hours: HashSet<String> = HashSet::new();
+    let mut days: HashSet<String> = HashSet::new();
+    let mut weeks: Vec<String> = Vec::new();
 
     for v in &all {
         if v.pinned {
@@ -138,30 +150,25 @@ pub fn prune(conn: &Connection, entry_id: &str) -> Result<usize> {
             .map(|d| d.with_timezone(&chrono::Local))
             .unwrap_or(now);
         let age = now.signed_duration_since(created);
-        let fresh_bucket = if age <= chrono::Duration::hours(24) {
-            None
-        } else if age <= chrono::Duration::days(7) {
-            Some((0, created.format("%Y-%m-%d").to_string()))
-        } else if age <= chrono::Duration::days(30) {
-            let wk = chrono::Datelike::iso_week(&created);
-            Some((1, format!("{}-W{:02}", wk.year(), wk.week())))
-        } else {
-            Some((2, created.format("%Y-%m").to_string()))
-        };
 
-        match fresh_bucket {
-            None => {
+        if age <= chrono::Duration::days(1) {
+            // 小时内只留最新，跨小时每小时一个
+            if hours.insert(created.format("%Y-%m-%d %H").to_string()) {
                 keep.insert(v.id);
             }
-            Some((tier, key)) => {
-                let set = match tier {
-                    0 => &mut days,
-                    1 => &mut weeks,
-                    _ => &mut months,
-                };
-                if set.insert(key) {
-                    keep.insert(v.id);
-                }
+        } else if age <= chrono::Duration::days(7) {
+            if days.insert(created.format("%Y-%m-%d").to_string()) {
+                keep.insert(v.id);
+            }
+        } else {
+            let wk = chrono::Datelike::iso_week(&created);
+            let key = format!("{}-W{:02}", wk.year(), wk.week());
+            if weeks.contains(&key) {
+                continue;
+            }
+            if weeks.len() < MAX_LOCAL_WEEKS {
+                weeks.push(key);
+                keep.insert(v.id);
             }
         }
     }
