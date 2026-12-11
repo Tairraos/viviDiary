@@ -54,3 +54,4 @@
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。
+| 2026-12-11 | CI 的 build job 增加 `cargo clippy --all-targets -D warnings` 与 `cargo test` | 单测此前只在本地跑；clippy 补上「类型能过但写法有问题」这一层 |

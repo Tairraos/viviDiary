@@ -40,7 +40,7 @@ fn v3_thousand_entries_query_is_fast() {
     let start = std::time::Instant::now();
     let hits = idx.search("春天 散步", 50).unwrap();
     let elapsed = start.elapsed();
-    assert!(hits.len() > 0);
+    assert!(!hits.is_empty());
     assert!(elapsed.as_millis() < 100, "查询耗时 {elapsed:?} 应 <100ms");
     // 三字以上走 FTS5 trigram
     assert!(!idx.search("这是第", 10).unwrap().is_empty());

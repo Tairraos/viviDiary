@@ -239,7 +239,7 @@ mod tests {
         let dir = temp_dir("dedupe");
         let src = jpeg_bytes();
         let (a1, _) = ingest_image(&dir, &[], &src).unwrap();
-        let (a2, notes) = ingest_image(&dir, &[a1.clone()], &src).unwrap();
+        let (a2, notes) = ingest_image(&dir, std::slice::from_ref(&a1), &src).unwrap();
         assert_eq!(a1.file, a2.file, "同内容必须复用同一文件");
         assert!(notes.iter().any(|n| n.contains("复用")));
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);

@@ -90,11 +90,12 @@ pub async fn entry_stats(state: State<'_, AppState>, id: String) -> Result<Entry
     let assets = entry::assets_dir(&root, &id)?;
     let mut bytes = 0u64;
     if assets.is_dir() {
-        for e in std::fs::read_dir(&assets).map_err(|e| AppError::io("读取附件目录失败", e))? {
-            if let Ok(e) = e {
-                if let Ok(m) = e.metadata() {
-                    bytes += m.len();
-                }
+        for entry in std::fs::read_dir(&assets)
+            .map_err(|e| AppError::io("读取附件目录失败", e))?
+            .flatten()
+        {
+            if let Ok(meta) = entry.metadata() {
+                bytes += meta.len();
             }
         }
     }
