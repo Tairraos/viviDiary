@@ -53,6 +53,8 @@
 | 2026-12-11 | 构建前主动清 `dist/` | Vite 的 `prepare-out-dir` 会一次性删旧产物，文件一多就卡在批量删除确认上，导致构建失败 |
 | 2026-12-11 | CI 的 build job 增加 `cargo clippy --all-targets -D warnings` 与 `cargo test` | 单测此前只在本地跑；clippy 补上「类型能过但写法有问题」这一层 |
 | 2026-12-11 | 发布 0.1.4：`release/viviDiary_0.1.4_arm64.app`，12 MiB，arm64 thin，ad-hoc 签名，图标为用户提供的 1024 源图 | 六项需求（云端周历史、全量下载、历史回退、日历定位、去 HEIC、换图标）落地 |
+| 2026-12-11 | `tauri.conf.json` 改为 `titleBarStyle: Overlay` + `hiddenTitle` + `visible: false`；前端首屏就绪后再 `getCurrentWindow().show()` | 要「没有标题栏、顶部 40px 可拖拽」就得把系统标题栏收掉；`visible: false` 是为了避免主题与数据到位前闪一下白屏 |
+| 2026-12-11 | 构建时清理 `src-tauri/icons/` 里的 android / ios / StoreLogo 等无用产物，`icon.png` 归一到 512 | `tauri icon` 会顺带生成一堆本项目用不到的平台图标，留着只是噪音 |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

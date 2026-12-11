@@ -170,7 +170,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    color: #fff;
+    color: var(--on-accent);
     font-size: 15px;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
   }

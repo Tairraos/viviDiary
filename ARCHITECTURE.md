@@ -33,7 +33,7 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 | 版本 | `src-tauri/src/versions.rs` | zstd 快照、sha256 去重、小时/天/周三级清理、每周 `VACUUM INTO` → zip |
 | 云端周历史 | `src-tauri/src/history.rs` | `_history/<年>/<id>/<年>-W<周>.md`，同周覆盖、每篇最多 3 个 |
 | 未下载文件 | `src-tauri/src/pending.rs` | 扫 `.icloud` 占位桩（正文/历史/归档三目录）、`brctl download` 触发 |
-| 设置 | `src-tauri/src/settings.rs` | `settings.json`、字号/侧栏宽度夹取、字体导入 |
+| 设置 | `src-tauri/src/settings.rs` | `~/.viviDiary/settings.json`（含旧路径迁移）、主题、字号/侧栏宽度夹取、字体导入 |
 | 共享状态 | `src-tauri/src/state.rs` | 根目录、设置、索引连接、asset 协议 scope |
 | 错误 | `src-tauri/src/error.rs` | 序列化为 `{kind, message, removed?, total?}` |
 | 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_media.rs` / `commands_maint.rs` / `commands_history.rs` / `commands_pending.rs` | 六组命令，按域拆分以守住 300 行/文件 |

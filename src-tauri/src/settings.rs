@@ -26,6 +26,8 @@ pub struct Settings {
     pub view_mode: String,
     /// 启动时若发现未下载文件，弹窗里勾了「以后不提醒」
     pub never_remind_download: bool,
+    /// light | dark（用户切换后记住上次的选择）
+    pub theme: String,
 }
 
 impl Default for Settings {
@@ -39,6 +41,7 @@ impl Default for Settings {
             last_entry_id: None,
             view_mode: "tree".into(),
             never_remind_download: false,
+            theme: "light".into(),
         }
     }
 }
@@ -70,6 +73,9 @@ impl Settings {
         if !matches!(self.view_mode.as_str(), "tree" | "calendar" | "search") {
             self.view_mode = "tree".into();
         }
+        if !matches!(self.theme.as_str(), "light" | "dark") {
+            self.theme = "light".into();
+        }
         self
     }
 
@@ -84,6 +90,12 @@ impl Settings {
         }
         Ok(p)
     }
+}
+
+/// 设置放在 `~/.viviDiary/settings.json`：用户可以自己打开看、自己备份、自己改。
+/// 索引库与导入字体仍留在 Application Support（那是缓存性质，不该混进家目录配置里）。
+pub fn config_dir(home: &Path) -> PathBuf {
+    home.join(".viviDiary")
 }
 
 /// 导入字体：复制进 App Support/fonts，按扩展名白名单过滤。
@@ -166,11 +178,29 @@ mod tests {
         let s = Settings {
             body_font: "Songti SC".into(),
             base_size: 20,
+            theme: "dark".into(),
             ..Default::default()
         };
         s.save(&path).unwrap();
         let back = Settings::load(&path);
         assert_eq!(back.body_font, "Songti SC");
         assert_eq!(back.base_size, 20);
+        assert_eq!(back.theme, "dark", "主题要能持久化");
+    }
+
+    #[test]
+    fn unknown_theme_falls_back_to_light() {
+        let s = Settings {
+            theme: "solarized".into(),
+            ..Default::default()
+        }
+        .normalized();
+        assert_eq!(s.theme, "light");
+    }
+
+    #[test]
+    fn config_dir_is_dot_vividiary_under_home() {
+        let dir = config_dir(Path::new("/Users/someone"));
+        assert_eq!(dir, Path::new("/Users/someone/.viviDiary"));
     }
 }

@@ -1,16 +1,18 @@
 <script lang="ts">
+  import banner from '../../assets/banner@2x.png'
   import { search } from '../runtime/search.svelte.ts'
   import { settings } from '../runtime/settings.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import type { SearchHit, ViewMode } from '../types/models'
   import { hitsToMetas } from '../types/date'
   import CalendarView from './CalendarView.svelte'
+  import Icon from './Icon.svelte'
   import TreeView from './TreeView.svelte'
 
-  const modes: { key: ViewMode; label: string; title: string }[] = [
-    { key: 'tree', label: '日期树', title: '按年 / 月 / 日记浏览' },
-    { key: 'calendar', label: '日历', title: '按年历浏览，色深 = 当日篇数' },
-    { key: 'search', label: '搜索', title: '本地全文检索（支持中文）' },
+  const modes: { key: ViewMode; label: string; icon: string; title: string }[] = [
+    { key: 'tree', label: '日期树', icon: 'folder-tree', title: '按年 / 月 / 日记浏览' },
+    { key: 'calendar', label: '日历', icon: 'calendar-days', title: '按年历浏览，色深 = 当日篇数' },
+    { key: 'search', label: '搜索', icon: 'search', title: '本地全文检索（支持中文）' },
   ]
 
   const mode = $derived(settings.value.view_mode)
@@ -40,19 +42,47 @@
 </script>
 
 <aside>
-  <header>
-    <div class="brand">
-      <span class="name">viviDiary</span>
-      <button class="icon" onclick={() => (settings.panelOpen = true)} title="设置">⚙</button>
-    </div>
-    <div class="modes">
-      {#each modes as m (m.key)}
-        <button class:on={mode === m.key} title={m.title} onclick={() => switchMode(m.key)}>
-          {m.label}
-        </button>
-      {/each}
-    </div>
-    {#if mode === 'search'}
+  <!--
+    窗口顶部 40px 是拖动区（macOS 用 Overlay 标题栏，红绿灯浮在左侧留白上）。
+    deep：整条 40px 里点空白、点 logo 都能拖；里面的按钮本身是可点元素，
+    drag.js 会先命中它们并放弃拖动，所以两个图标按钮照常可点。
+  -->
+  <div class="topbar" data-tauri-drag-region="deep">
+    <button
+      class="icon"
+      title={settings.isDark ? '切换到浅色' : '切换到深色'}
+      aria-label="切换配色"
+      onclick={() => settings.toggleTheme()}
+    >
+      <Icon name={settings.isDark ? 'sun' : 'moon'} size={16} />
+    </button>
+    <button class="icon" title="设置" aria-label="设置" onclick={() => (settings.panelOpen = true)}>
+      <Icon name="settings" size={16} />
+    </button>
+  </div>
+
+  <div class="brand" data-tauri-drag-region="deep">
+    <img
+      class="banner"
+      src={banner}
+      alt="viviDiary"
+      width="200"
+      draggable="false"
+      data-tauri-drag-region
+    />
+  </div>
+
+  <div class="modes">
+    {#each modes as m (m.key)}
+      <button class:on={mode === m.key} title={m.title} onclick={() => switchMode(m.key)}>
+        <Icon name={m.icon} size={15} />
+        <span>{m.label}</span>
+      </button>
+    {/each}
+  </div>
+
+  {#if mode === 'search'}
+    <div class="search">
       <input
         id="vd-search"
         type="search"
@@ -60,8 +90,8 @@
         value={search.query}
         oninput={(e) => search.setQuery(e.currentTarget.value)}
       />
-    {/if}
-  </header>
+    </div>
+  {/if}
 
   <div class="body">
     {#if !settings.hasRoot}
@@ -90,7 +120,8 @@
 
   <footer>
     <button class="new" onclick={() => workspace.createOn(new Date().toISOString().slice(0, 10))}>
-      ＋ 今天
+      <Icon name="plus" size={14} />
+      <span>今天</span>
     </button>
     <span class="stat">{workspace.entries.length} 篇</span>
   </footer>
@@ -107,71 +138,85 @@
     border-right: 1px solid var(--border);
   }
 
-  header {
-    padding: 10px 10px 8px;
-    border-bottom: 1px solid var(--border-soft);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .brand {
+  .topbar {
+    height: 40px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-  }
-
-  .name {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    justify-content: flex-end;
+    gap: 2px;
+    /* 左侧让给 macOS 红绿灯 */
+    padding: 0 8px 0 78px;
   }
 
   .icon {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
     color: var(--muted);
   }
 
   .icon:hover {
     background: var(--hover);
+    color: var(--fg);
+  }
+
+  .brand {
+    padding: 0 12px 12px;
+  }
+
+  .banner {
+    display: block;
+    width: 200px;
+    height: auto;
+    user-select: none;
+    -webkit-user-drag: none;
   }
 
   .modes {
     display: flex;
     gap: 2px;
-    padding: 2px;
-    border-radius: 7px;
-    background: var(--bg);
+    padding: 0 8px 8px;
   }
 
   .modes button {
     flex: 1;
-    padding: 4px 0;
-    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 30px;
+    border-radius: 6px;
     font-size: 11.5px;
     color: var(--muted);
   }
 
+  .modes button:hover {
+    background: var(--hover);
+  }
+
   .modes button.on {
-    background: var(--panel);
+    background: var(--active);
     color: var(--fg);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  .search {
+    padding: 0 8px 8px;
   }
 
   input[type='search'] {
     width: 100%;
-    padding: 5px 9px;
+    padding: 6px 10px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 7px;
     background: var(--bg);
     font-size: 12px;
     outline: none;
   }
 
   input[type='search']:focus {
-    border-color: var(--accent);
+    border-color: var(--fg);
   }
 
   .body {
@@ -197,10 +242,13 @@
   }
 
   .new {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     padding: 4px 10px;
     border-radius: 6px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 11.5px;
   }
 

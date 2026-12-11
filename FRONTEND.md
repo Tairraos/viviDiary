@@ -12,6 +12,7 @@
 | 搜索词与命中 | `runtime/search.svelte.ts` | 输入防抖与结果生命周期独立于编辑 |
 | 历史（本地快照 + 云端周版本）、面板开关 | `runtime/history.svelte.ts` | 两份来源不同的历史要一起展示；恢复动作只返回 `Entry`，落状态统一在 workspace |
 | 未下载文件计数、启动弹窗、下载复查 | `runtime/pending.svelte.ts` | 下载是异步的，复查节奏集中在一处 |
+| 窗口显示（首屏就绪后再 show） | `runtime/window.ts` | 与 Tauri 窗口打交道的唯一一处 |
 | 提示条 | `runtime/toasts.svelte.ts` | 全局单例 |
 | 侧栏折叠、lightbox 下标、面板开关 | 组件内 `$state` | 纯 UI 局部状态，不进 store |
 
@@ -46,9 +47,33 @@ types/     models.ts / date.ts           模型与纯函数
 - **重建键**：`${activeId}:${mode}`。换日记或切换所见即所得/源码时整体重建，不做增量 patch——增量同步两个编辑器的光标与选区是纯亏本生意。
 - 单一真源是 `workspace.body`。Crepe 的 `markdownUpdated` 回写 body；它自己因程序化写入触发时不回传（`silent` 标记）。
 - 关掉 `ImageBlock` 特性：正文不允许插图（验收 V7）。粘贴图片在外层 `onpaste` 里拦截成附件。
+- 打开 `Table` 特性：工具栏的插入表格、行列表格操作、Crepe 自带的拖拽手柄都依赖它。
 - 主题：`frame.css` 的结构 + `ui/milkdown-theme.css` 用 `!important` 覆盖调色板。覆盖必须带注释说明为什么用 `!important`（Crepe 把变量定义在 `.milkdown` 自身上，父级继承压不过）。
 
-## 5. 时序规则
+### 4.1 自己加的 schema：下划线
+
+`ui/milkdown-underline.ts` 是第三方 preset 之外的唯一一处自定义 schema。三段拼起来才算完整：
+
+| 段 | 作用 |
+|---|---|
+| `$mark('underline')` 的 `parseMarkdown` | mdast 的 `u` 节点 → ProseMirror mark |
+| 同一 `$mark` 的 `toMarkdown` + `$remark` 里注册的 `toMarkdownExtensions.handlers.u` | ProseMirror mark → `<u>…</u>`。**缺了 handler 会让 `getMarkdown` 直接抛错**，保存整条链路就断在这 |
+| `$remark` 里的文本切分 | preset 会把不认识的 `<u>` 内联 html 降级成纯文本，这里再把 `<u>…</u>` 切回 `u` 节点 |
+
+- 插件必须在 `crepe.create()` **之前** `use()`：schema 在 create 时构建，之后再挂会重建编辑器。
+- `$remark` 返回 `[options, plugin]`，传进 `use()` 的是 `.plugin`（传组合体类型不通过）。
+- 写回格式是 CommonMark 允许的内联 HTML，换任何编辑器都不丢；最坏情况只是在编辑器里看到字面量 `<u>`，正文本身不会丢。
+
+## 5. 格式工具栏的接线
+
+`runtime/format.ts` 只是一张注册表：工具栏喊 `applyFormat('bold')`，`probeFormat()` 回报当前高亮，谁接住由当前编辑器决定。
+
+- **两种编辑器各实现一份 `Formatter`**：`ui/milkdown-format.ts`（走 ProseMirror 命令）、`SourceEditor.svelte` 内部（直接改 Markdown 文本，`<u>`/`</u>` 也在这里配对）。
+- 工具栏按钮一律 `mousedown` 时 `preventDefault`：不这么做，点按钮会先让编辑器失焦、选区消失，格式就落空了。
+- 高亮靠 `document.selectionchange` 重算，不监听编辑器事件——两种编辑器都会触发它，工具栏不该知道现在是谁。
+- 表格行列按钮只在 `probe()` 报出 `table`（光标在表格内）时出现；源码模式下这份回报为空，按钮就不出现（源码里直接写表格更省事）。
+
+## 6. 时序规则
 
 | 动作 | 时机 | 实现位置 |
 |---|---|---|
@@ -67,7 +92,7 @@ types/     models.ts / date.ts           模型与纯函数
 
 **快捷键可能来自两处**：原生菜单的 accelerator 与 webview 的 `keydown`。两边都接到同一个 `act()`，按动作做 300ms 去重——这样无论系统先拦哪边都只跑一次。
 
-## 6. 类型
+## 7. 类型
 
 - 字段名与 Rust 的 serde 输出一致（`snake_case`），不在前端做驼峰映射——多一层映射就多一处能写错的地方。
 - 命令失败时抛的是 `{ kind, message, removed?, total? }`，用 `toAppError` 归一化后按 `kind` 分派，不要匹配 message 文本。

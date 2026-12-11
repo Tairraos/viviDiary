@@ -260,19 +260,19 @@
 
   .lv1 {
     background: var(--heat-1);
-    color: var(--fg);
+    color: var(--heat-fg-1);
   }
   .lv2 {
     background: var(--heat-2);
-    color: #fff;
+    color: var(--heat-fg-2);
   }
   .lv3 {
     background: var(--heat-3);
-    color: #fff;
+    color: var(--heat-fg-3);
   }
   .lv4 {
     background: var(--heat-4);
-    color: #fff;
+    color: var(--heat-fg-4);
   }
 
   .today::after {

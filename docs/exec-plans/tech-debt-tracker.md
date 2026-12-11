@@ -9,13 +9,14 @@
 | D2 | `docs/requirements.md` §6 | 功能缺失 | — | HEIC 解码未支持 | 用户 2026-12-11 明确「不需要 HEIC」，需求已删 | 是 | closed（2026-12-11 取消需求） |
 | D3 | `src-tauri/src/fs.rs`、`commands_entry.rs` | 可靠性 | P2 | 冲突副本与 `.icloud` 占位桩已识别并跳过/标记；「主动触发占位桩下载」**已于 2026-12-11 补齐**（`pending.rs` + `brctl download` + 启动弹窗 + 菜单项） | 已实现；剩余限制只在「何时真正落地」由 iCloud 决定 | 是 | closed（2026-12-11） |
 | D4 | `scripts/check-arch.mjs` | 门禁覆盖 | P2 | 只校验静态 import 与行数，不校验运行时边界（如 ui 层通过事件偷偷调 IO） | 阶段 E 补结构测试与 lint 规则 | 否 | open |
-| D5 | 全局 | 测试 | P2 | Rust 单测 38 个（含 V1–V4、V7、版本阶梯、云端周历史、占位桩扫描）；前端纯逻辑 15 个 Vitest 用例（`src/lib/types/date.test.ts`）；UI 交互仍无自动化 | 阶段 E 补组件测试（Playwright） | 否 | open（逻辑层已覆盖，UI 未覆盖） |
-| D6 | `src-tauri/icons/` | 视觉 | — | 用户 2026-12-11 提供 `icon1024.png`，已 `tauri icon` 重新生成全套图标 | 已完成 | 否 | closed（2026-12-11） |
+| D5 | 全局 | 测试 | P2 | Rust 单测 40 个（含 V1–V4、V7、版本阶梯、云端周历史、占位桩扫描、主题与 `~/.viviDiary` 迁移）；前端纯逻辑 15 个 Vitest 用例（`src/lib/types/date.test.ts`）；下划线的 Markdown 往返只做过离线脚本验证，未进单测；UI 交互仍无自动化 | 阶段 E 补组件测试（Playwright）；下划线往返值得补一条 Vitest（需要 `mdast-util-from-markdown` / `-to-markdown` 显式进 devDependencies） | 否 | open（逻辑层已覆盖，UI 未覆盖） |
+| D6 | `src-tauri/icons/` | 视觉 | — | 用户 2026-12-11 提供 `icon1024.png`，已 `tauri icon` 重新生成全套图标；源图随后移到 `assets/appicon.png`（与 `assets/banner.png` 同目录，`.gitignore` 已放行 `assets/**`） | 已完成 | 否 | closed（2026-12-11） |
 | D7 | `package.json` | 依赖 | P2 | TypeScript 锁在 5.9，因 `typescript-eslint@8` peer 上限 `<6.1` | 待 `typescript-eslint` 支持 TS 7 后升级 | 否 | open |
 | D8 | `SECURITY.md` §4 | 供应链 | P2 | 依赖许可证未自动化扫描（`image` / `zip` / `zstd` 等） | 先加 `cargo-deny` 的 `licenses` 检查，再加 `advisories` | 否 | open |
 | D9 | `src-tauri/src/image.rs` | 行为偏差 | P2 | GIF 长边 >1920 时**不缩放**（`image` crate 只能逐帧处理，重编码等于毁掉动画），改为原样保留并在 `warning` 里说明 | 二期用 `gif` crate 逐帧缩放后重编码，或限制 GIF 导入尺寸 | 是（超大 GIF 体积不受控） | open |
 | D10 | `src/lib/ui/` | 性能 | P3 | 前端产物单 chunk 约 1.6MB（Milkdown + CodeMirror 占大头）；桌面端本地加载可接受，未分包 | 把 Milkdown 相关改动态 import，切到源码模式时才加载 | 否 | open |
 | D11 | `src-tauri/src/versions.rs` | 容量 | — | 保留策略已于 2026-12-11 按用户口径重定：≤1h 只留最新 / ≤1d 每小时 1 / ≤7d 每天 1 / 更早每周 1 且最多 3 个（跨度 ≤4 周），pin 版不清理；云端周文件同口径最多 3 个 | 已实现并有单测（`versions_tests.rs` / `history.rs`） | 是 | closed（2026-12-11） |
+| D13 | `src/lib/ui/milkdown-underline.ts` | 格式约定 | P3 | 下划线没有 Markdown 标准语法，用 CommonMark 允许的内联 HTML `<u>…</u>`（GitHub / Obsidian / Typora 都能渲染）。代价：换成不渲染内联 HTML 的解析器时，会看到字面量 `<u>` | 若将来必须只用纯 Markdown 语法，再考虑自建 `++x++` 语法或砍掉下划线；当前选择以「文件仍是纯文本、换编辑器不丢内容」为优先 | 是（正文出现少量 HTML 标签） | closed（2026-12-11，方案已定并实现往返序列化） |
 | D12 | `src-tauri/Cargo.toml` | 未实现 | P3 | 二期能力（LLM、WebDAV）未接入，`reqwest` 未加入依赖 | 二期接入时再加，避免现在拖慢冷编译 | 是（新增能力） | open |
 
 ## 已清偿
@@ -32,6 +33,11 @@
 | D6 换成用户提供的应用图标，`tauri icon` 重生成 | 2026-12-11 |
 | D11 版本保留策略重定为小时/天/周三级阶梯 + 云端 3 个周版本 | 2026-12-11 |
 | 前端纯逻辑首次有单测（Vitest 15 例，`date.test.ts`） | 2026-12-11 |
+| 设置文件迁到 `~/.viviDiary/settings.json`（含旧路径一次性迁移），并加 `theme` 字段 | 2026-12-11 |
+| 配色改为 Codex 中性灰 + 浅/深两套显式主题，不再跟随系统 | 2026-12-11 |
+| 应用内图标换成 Lucide（Iconify 取回后内联成一张表） | 2026-12-11 |
+| 去掉自绘标题栏，换成 200px banner + 40px 可拖拽区（标题输入框不参与拖拽） | 2026-12-11 |
+| 标题下方格式工具栏（标题 1–5 / 粗斜体 / 下划线 / 删除线 / 代码 / 引用 / 列表 / 表格 / 分隔线），表格内追加行列按钮 | 2026-12-11 |
 
 ## 未覆盖项
 

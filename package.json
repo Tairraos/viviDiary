@@ -47,6 +47,7 @@
   },
   "dependencies": {
     "@milkdown/crepe": "^7.25.0",
+    "@milkdown/kit": "7.25.0",
     "@tauri-apps/api": "^2.13.0"
   }
 }

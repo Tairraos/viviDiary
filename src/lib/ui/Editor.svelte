@@ -6,6 +6,8 @@
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { formatDateTime } from '../types/date.ts'
   import AttachmentBar from './AttachmentBar.svelte'
+  import FormatToolbar from './FormatToolbar.svelte'
+  import Icon from './Icon.svelte'
   import Lightbox from './Lightbox.svelte'
   import MilkdownEditor from './MilkdownEditor.svelte'
   import SourceEditor from './SourceEditor.svelte'
@@ -55,7 +57,12 @@
   </div>
 {:else}
   <div class="pane" role="presentation" {onpaste}>
-    <header>
+    <!--
+      deep：整条 40px 都能拖动窗口（点空白、点两侧留白都算）。
+      Tauri 的 drag.js 会先看命中的元素——input / button 这类可点元素没带这个属性就直接
+      拦住拖动，所以标题输入框照样能点进去编辑、选词，不会变成拖窗口。
+    -->
+    <header class="titlebar" data-tauri-drag-region="deep">
       <input
         class="title"
         type="text"
@@ -65,47 +72,38 @@
         spellcheck="false"
       />
       <div class="tools">
-        <button onclick={toggleMode} title="切换 所见即所得 / 源码 (Cmd+E)">
-          {mode === 'wysiwyg' ? '源码' : '所见即所得'}
-        </button>
         <!-- 有历史才出现：没历史时显示一个点不动的图标只会让人以为坏了 -->
         {#if history.hasAny}
           <button
-            class="icon"
+            class="tbtn"
             onclick={() => workspace.activeId && history.openPanel(workspace.activeId)}
             title="历史版本（{history.local.length} 个本地快照 / {history.cloud
               .length} 个云端周版本）"
             aria-label="历史版本"
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path
-                d="M8 2.4a5.6 5.6 0 1 1-5.2 3.6"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-              />
-              <path
-                d="M2.3 2.5v3.5h3.5"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <path
-                d="M8 5v3.4l2.3 1.3"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-              />
-            </svg>
+            <Icon name="rotate-ccw" size={15} />
           </button>
         {/if}
-        <button onclick={() => workspace.deleteCurrent()} title="移入回收站">删除</button>
+        <button
+          class="tbtn"
+          onclick={toggleMode}
+          title="切换 所见即所得 / 源码 (Cmd+E)"
+          aria-label="切换编辑模式"
+        >
+          <Icon name={mode === 'wysiwyg' ? 'file-code-2' : 'pen-line'} size={15} />
+        </button>
+        <button
+          class="tbtn"
+          onclick={() => workspace.deleteCurrent()}
+          title="移入回收站"
+          aria-label="删除日记"
+        >
+          <Icon name="trash-2" size={15} />
+        </button>
       </div>
     </header>
+
+    <FormatToolbar />
 
     <div class="body" class:wysiwyg={mode === 'wysiwyg'}>
       {#if mode === 'wysiwyg'}
@@ -157,12 +155,12 @@
     background: var(--panel);
   }
 
-  header {
+  /* 顶部这一行同时是窗口拖动区：标题输入框不带动效属性，点它就能直接编辑/选词 */
+  .titlebar {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 14px 0 10px;
-    border-bottom: 1px solid var(--border-soft);
+    gap: 10px;
+    height: 40px;
   }
 
   .title {
@@ -171,7 +169,7 @@
     border: none;
     outline: none;
     background: transparent;
-    font-size: 1.24rem;
+    font-size: 1.1rem;
     font-weight: 600;
     letter-spacing: 0.01em;
   }
@@ -183,33 +181,21 @@
 
   .tools {
     display: flex;
-    gap: 4px;
+    gap: 2px;
   }
 
-  .tools button {
-    padding: 3px 9px;
-    border-radius: 5px;
-    border: 1px solid transparent;
-    color: var(--muted);
-    font-size: 11.5px;
-  }
-
-  .tools button:hover {
-    border-color: var(--border);
-    color: var(--fg);
-  }
-
-  .tools .icon {
-    display: inline-grid;
+  .tbtn {
+    display: grid;
     place-items: center;
-    width: 24px;
-    height: 22px;
-    padding: 0;
+    width: 28px;
+    height: 26px;
+    border-radius: 6px;
     color: var(--muted);
   }
 
-  .tools .icon:hover {
-    color: var(--accent);
+  .tbtn:hover {
+    background: var(--hover);
+    color: var(--fg);
   }
 
   .body {

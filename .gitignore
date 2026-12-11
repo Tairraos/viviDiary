@@ -75,3 +75,6 @@ prompr-history.txt
 logs
 *.log
 *.tmp
+
+# ---- 设计源文件（appicon / banner 原图，构建输入）----
+!assets/**

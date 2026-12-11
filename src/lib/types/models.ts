@@ -89,7 +89,11 @@ export interface Settings {
   view_mode: ViewMode
   /** 启动时发现未下载文件不再弹窗 */
   never_remind_download: boolean
+  /** 亮/暗配色，切换后写进 `~/.viviDiary/settings.json` */
+  theme: Theme
 }
+
+export type Theme = 'light' | 'dark'
 
 /** iCloud 把长期未用的文件换成 `.xxx.icloud` 占位桩，这里是扫出来的结果 */
 export interface PendingScan {

@@ -3,7 +3,10 @@
   import '@milkdown/crepe/theme/common/style.css'
   import '@milkdown/crepe/theme/frame.css'
   import { untrack } from 'svelte'
+  import { registerFormatter } from '../runtime/format.ts'
   import './milkdown-theme.css'
+  import { createMilkdownFormatter } from './milkdown-format.ts'
+  import { underlineMark, underlineRemark } from './milkdown-underline.ts'
 
   interface Props {
     /** 重建键：换日记、切换模式、恢复版本时变化 */
@@ -19,6 +22,7 @@
   let failed = $state('')
   /** 程序化写入时不回传，避免把外部更新误判成用户编辑 */
   let silent = false
+  let unregister: (() => void) | null = null
 
   $effect(() => {
     const mountKey = key
@@ -32,7 +36,11 @@
           root: host,
           defaultValue: initial,
           // 正文禁止插图：关掉图片块，粘贴图片改由外层拦截转附件
-          features: { [Crepe.Feature.ImageBlock]: false },
+          // 表格显式打开：工具栏的「插入表格」与行列编辑都依赖这个特性
+          features: {
+            [Crepe.Feature.ImageBlock]: false,
+            [Crepe.Feature.Table]: true,
+          },
         })
         instance.on((listener) => {
           listener.markdownUpdated((_ctx, markdown, prev) => {
@@ -40,12 +48,16 @@
             onchange(markdown)
           })
         })
+        // 下划线要自己带 schema 与序列化规则，必须在 create 之前挂上
+        // $remark 返回的是 [options, plugin] 组合，这里只需要里面的插件本体
+        instance.editor.use([underlineMark, underlineRemark.plugin])
         await instance.create()
         if (disposed) {
           await instance.destroy()
           return
         }
         crepe = instance
+        unregister = registerFormatter(createMilkdownFormatter(instance))
       } catch (e) {
         failed = e instanceof Error ? e.message : String(e)
       }
@@ -53,6 +65,8 @@
 
     return () => {
       disposed = true
+      unregister?.()
+      unregister = null
       if (crepe) {
         void crepe.destroy()
         crepe = null

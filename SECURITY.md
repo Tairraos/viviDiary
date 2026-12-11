@@ -7,7 +7,8 @@
 | 位置 | 内容 | 是否离开本机 |
 |---|---|---|
 | 用户选的根目录（通常 iCloud） | `.md` 正文、附件、`_trash/`、`_backup/` | 是（由系统云盘同步） |
-| `~/Library/Application Support/viviDiary/` | `index.db`、`settings.json`、`fonts/` | 否 |
+| `~/Library/Application Support/viviDiary/` | `index.db`、`fonts/` | 否 |
+| `~/.viviDiary/` | `settings.json`（根目录、主题、字体字号等，明文） | 否 |
 | 网络 | 无 | — |
 
 - **应用自身不发任何网络请求**。没有遥测、没有崩溃上报、没有版本检查。
@@ -20,7 +21,7 @@
 
 - 附件名来自 `front-matter.attachments[].file`，属于**用户可编辑内容**。`attachment::path_of` 与 `remove_file` 显式拒绝含 `/` 或 `..` 的名字。
 - 条目 ID 必须是 `YYYY-MM-DD-NN` 格式（`entry::parse_id`），路径由 ID 推导，不接受任意字符串拼路径。
-- 根目录只在设置里选择一次，之后从 `settings.json` 读取，不接受前端传入任意绝对路径。
+- 根目录只在设置里选择一次，之后从 `~/.viviDiary/settings.json` 读取，不接受前端传入任意绝对路径。
 - 导入字体只接受 `.ttf / .otf / .woff2` 三种扩展名，文件名取原名不拼接路径。
 
 ## 3. Webview 与协议
@@ -43,7 +44,7 @@
 
 ## 5. 二期：LLM
 
-- API Key 存 **macOS Keychain**，不写 `settings.json`（后者是明文 JSON）。
+- API Key 存 **macOS Keychain**，不写 `~/.viviDiary/settings.json`（后者是明文 JSON）。
 - 发出去的只有用户在界面上显式触发的那一篇内容，不做后台批量。
 - 未配置 Key 时所有 AI 入口隐藏，不出现「功能存在但点不动」的状态。
 - 供应商可配置（OpenAI 兼容协议），不绑定单一厂商。

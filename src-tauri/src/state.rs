@@ -8,7 +8,10 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 pub struct AppState {
+    /// Application Support：索引库、导入字体（缓存性质）
     pub support: PathBuf,
+    /// `~/.viviDiary`：settings.json（用户可见、可备份）
+    pub config: PathBuf,
     pub settings: Mutex<Settings>,
     pub index: Mutex<Index>,
 }
@@ -21,7 +24,21 @@ impl AppState {
             .map_err(|e| AppError::Invalid(format!("无法定位 Application Support：{e}")))?;
         crate::fs::ensure_dir(&support)?;
 
-        let settings = Settings::load(&support.join("settings.json"));
+        let home = app
+            .path()
+            .home_dir()
+            .map_err(|e| AppError::Invalid(format!("无法定位用户主目录：{e}")))?;
+        let config = crate::settings::config_dir(&home);
+        crate::fs::ensure_dir(&config)?;
+
+        // 老版本把 settings.json 放在 Application Support，这里做一次性搬迁，别让用户重设字体字号
+        let legacy = support.join("settings.json");
+        let current = config.join("settings.json");
+        if !current.exists() && legacy.exists() {
+            let _ = std::fs::copy(&legacy, &current);
+        }
+
+        let settings = Settings::load(&current);
         let index = Index::open(&support.join("index.db"))?;
 
         if let Some(dir) = settings.root_dir.clone() {
@@ -34,13 +51,14 @@ impl AppState {
 
         Ok(AppState {
             support,
+            config,
             settings: Mutex::new(settings),
             index: Mutex::new(index),
         })
     }
 
     pub fn settings_path(&self) -> PathBuf {
-        self.support.join("settings.json")
+        self.config.join("settings.json")
     }
 
     /// 读设置。锁中毒也要能继续——一个坏掉的锁不该让日记打不开。

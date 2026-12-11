@@ -4,6 +4,7 @@
   import { listenMenu, type MenuAction } from '../runtime/menu.ts'
   import { pending } from '../runtime/pending.svelte.ts'
   import { settings } from '../runtime/settings.svelte.ts'
+  import { revealWindow } from '../runtime/window.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { todayISO } from '../types/date.ts'
   import Editor from './Editor.svelte'
@@ -21,6 +22,8 @@
     await settings.load()
     if (settings.hasRoot) await workspace.refresh()
     booting = false
+    // 窗口以 visible:false 启动，等首屏（主题/数据）就绪再显示，避免白闪
+    await revealWindow()
     stopDrop = await listenFileDrop()
     stopMenu = await listenMenu(act)
     workspace.startWatching()
@@ -193,7 +196,7 @@
     padding: 5px 12px;
     border-radius: 6px;
     background: var(--danger);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 11.5px;
   }
 </style>

@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   last_entry_id: null,
   view_mode: 'tree',
   never_remind_download: false,
+  theme: 'light',
 }
 
 /** 备用字体栈，避免用户选的字体缺字时掉到系统默认衬线 */

@@ -37,6 +37,24 @@
 
     <section class="col">
       <div class="row">
+        <span>配色</span>
+        <div class="seg">
+          <button
+            class:on={settings.value.theme === 'light'}
+            onclick={() => settings.setTheme('light')}
+          >
+            亮色
+          </button>
+          <button
+            class:on={settings.value.theme === 'dark'}
+            onclick={() => settings.setTheme('dark')}
+          >
+            暗色
+          </button>
+        </div>
+      </div>
+
+      <div class="row">
         <span>正文字体</span>
         <select
           value={settings.value.body_font}
@@ -83,7 +101,8 @@
     <MaintenanceSection />
 
     <footer>
-      设置存在 <code>~/Library/Application Support/viviDiary/settings.json</code>，不进云盘。
+      设置存在 <code>~/.viviDiary/settings.json</code>，不进云盘；索引与版本库在 Application
+      Support。
     </footer>
   </div>
 </div>
@@ -159,6 +178,28 @@
     gap: 10px;
     font-size: 12px;
     color: var(--muted);
+  }
+
+  /* 亮/暗切换：两格分段控件，选中态靠明度差而不是靠颜色 */
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--bg);
+  }
+
+  .seg button {
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .seg button.on {
+    background: var(--panel);
+    color: var(--fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   }
 
   .row > span:first-child {

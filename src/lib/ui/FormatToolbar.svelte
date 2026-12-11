@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { applyFormat, probeFormat, type FormatAction } from '../runtime/format.ts'
+  import Icon from './Icon.svelte'
+
+  interface Item {
+    action: FormatAction
+    icon: string
+    title: string
+    /** 只在光标位于表格内时出现 */
+    inTable?: boolean
+  }
+
+  const GROUPS: Item[][] = [
+    [
+      { action: 'h1', icon: 'heading-1', title: '一级标题' },
+      { action: 'h2', icon: 'heading-2', title: '二级标题' },
+      { action: 'h3', icon: 'heading-3', title: '三级标题' },
+      { action: 'h4', icon: 'heading-4', title: '四级标题' },
+      { action: 'h5', icon: 'heading-5', title: '五级标题' },
+    ],
+    [
+      { action: 'bold', icon: 'bold', title: '加粗 (Cmd+B)' },
+      { action: 'italic', icon: 'italic', title: '斜体 (Cmd+I)' },
+      { action: 'underline', icon: 'underline', title: '下划线' },
+      { action: 'strike', icon: 'strikethrough', title: '删除线' },
+      { action: 'code', icon: 'code', title: '行内代码' },
+    ],
+    [
+      { action: 'quote', icon: 'quote', title: '引用' },
+      { action: 'ul', icon: 'list', title: '无序列表' },
+      { action: 'ol', icon: 'list-ordered', title: '有序列表' },
+    ],
+    [
+      { action: 'table', icon: 'table-2', title: '插入表格' },
+      { action: 'row-add', icon: 'row-add', title: '下方插入行', inTable: true },
+      { action: 'col-add', icon: 'col-add', title: '右侧插入列', inTable: true },
+      {
+        action: 'cell-del',
+        icon: 'cell-del',
+        title: '删除所选单元格（含整行/整列）',
+        inTable: true,
+      },
+      { action: 'hr', icon: 'minus', title: '分隔线' },
+    ],
+  ]
+
+  let active = $state<FormatAction[]>([])
+  /** 光标是否在表格里；行列按钮据此显隐 */
+  let inTable = $derived(active.includes('table'))
+
+  /**
+   * 选区变了就重算高亮。
+   *
+   * 用 `selectionchange` 而不是监听编辑器事件：两种编辑器都能触发它，
+   * 而我们只关心「按钮该不该亮」这一件事，没必要把编辑器状态往外搬。
+   */
+  $effect(() => {
+    const sync = () => (active = probeFormat())
+    document.addEventListener('selectionchange', sync)
+    sync()
+    return () => document.removeEventListener('selectionchange', sync)
+  })
+
+  /** 按下就 preventDefault：否则点按钮会先让编辑器失焦，选区没了，格式也就落空了 */
+  function onmousedown(e: MouseEvent) {
+    e.preventDefault()
+  }
+</script>
+
+<div class="bar" role="toolbar" aria-label="格式">
+  {#each GROUPS as group, gi (gi)}
+    {#if gi > 0}<span class="sep"></span>{/if}
+    {#each group as item (item.action)}
+      {#if !item.inTable || inTable}
+        <button
+          class="btn"
+          class:on={active.includes(item.action)}
+          title={item.title}
+          aria-label={item.title}
+          aria-pressed={active.includes(item.action)}
+          {onmousedown}
+          onclick={() => applyFormat(item.action)}
+        >
+          <Icon name={item.icon} size={15} />
+        </button>
+      {/if}
+    {/each}
+  {/each}
+</div>
+
+<style>
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    padding: 3px 0 5px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .btn {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 24px;
+    border-radius: 5px;
+    color: var(--muted);
+  }
+
+  .btn:hover {
+    background: var(--hover);
+    color: var(--fg);
+  }
+
+  .btn.on {
+    background: var(--active);
+    color: var(--fg);
+  }
+
+  .sep {
+    width: 1px;
+    height: 14px;
+    margin: 0 5px;
+    background: var(--border);
+  }
+</style>

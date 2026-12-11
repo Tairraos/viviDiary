@@ -13,6 +13,8 @@
 </script>
 
 <main>
+  <!-- 没选目录时也没有标题栏，这 40px 就是唯一能拖动窗口的地方 -->
+  <div class="drag" data-tauri-drag-region></div>
   <div class="card">
     <h1>viviDiary</h1>
     <p class="lead">
@@ -24,15 +26,23 @@
     </button>
     <ul class="notes">
       <li>
-        目录内会创建 <code>entries/</code>、<code>_trash/</code>、<code>_backup/</code> 三个子目录
+        目录内会创建 <code>entries/</code>、<code>_trash/</code>、<code>_backup/</code>、<code>
+          _history/
+        </code> 四个子目录
       </li>
-      <li>索引与版本库放在 <code>~/Library/Application Support/viviDiary/</code>，不进云盘</li>
+      <li>设置存在 <code>~/.viviDiary/</code>；索引与版本库在 Application Support，都不进云盘</li>
       <li>随时可以在设置里更换根目录</li>
     </ul>
   </div>
 </main>
 
 <style>
+  .drag {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 40px;
+  }
+
   main {
     height: 100%;
     display: grid;
@@ -65,7 +75,7 @@
     padding: 9px 18px;
     border-radius: 8px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 13px;
     font-weight: 500;
   }

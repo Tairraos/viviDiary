@@ -218,7 +218,7 @@
     padding: 3px 10px;
     border-radius: 5px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 11px;
   }
 
