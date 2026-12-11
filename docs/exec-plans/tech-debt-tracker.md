@@ -17,6 +17,7 @@
 | D10 | `src/lib/ui/` | 性能 | P3 | 前端产物单 chunk 约 1.6MB（Milkdown + CodeMirror 占大头）；桌面端本地加载可接受，未分包 | 把 Milkdown 相关改动态 import，切到源码模式时才加载 | 否 | open |
 | D11 | `src-tauri/src/versions.rs` | 容量 | — | 保留策略已于 2026-12-11 按用户口径重定：≤1h 只留最新 / ≤1d 每小时 1 / ≤7d 每天 1 / 更早每周 1 且最多 3 个（跨度 ≤4 周），pin 版不清理；云端周文件同口径最多 3 个 | 已实现并有单测（`versions_tests.rs` / `history.rs`） | 是 | closed（2026-12-11） |
 | D13 | `src/lib/ui/milkdown-underline.ts` | 格式约定 | P3 | 下划线没有 Markdown 标准语法，用 CommonMark 允许的内联 HTML `<u>…</u>`（GitHub / Obsidian / Typora 都能渲染）。代价：换成不渲染内联 HTML 的解析器时，会看到字面量 `<u>` | 若将来必须只用纯 Markdown 语法，再考虑自建 `++x++` 语法或砍掉下划线；当前选择以「文件仍是纯文本、换编辑器不丢内容」为优先 | 是（正文出现少量 HTML 标签） | closed（2026-12-11，方案已定并实现往返序列化） |
+| D14 | `src/lib/ui/milkdown-zh.ts` | 功能取舍 | P3 | 按用户要求关掉表格与数学公式（`CrepeFeature.Table` / `Latex` = false）：工具栏与 `/` 菜单都不再提供入口。已验证已有 Markdown 表格仍能原样往返，不会丢内容 | 若以后要支持插入表格，把 `Table: true` 打开并在格式栏加回按钮即可（GFM 表格 schema 一直在） | 是 | closed（2026-12-11，产品决定） |
 | D12 | `src-tauri/Cargo.toml` | 未实现 | P3 | 二期能力（LLM、WebDAV）未接入，`reqwest` 未加入依赖 | 二期接入时再加，避免现在拖慢冷编译 | 是（新增能力） | open |
 
 ## 已清偿
