@@ -2,12 +2,13 @@
 //
 // 这里是唯一决定「什么时候写盘、什么时候拍快照」的地方；组件只调用方法，不自己计时。
 
-import { AUTOSAVE_MS, SESSION_IDLE_MS } from '../config/constants'
+import { AUTOSAVE_MS, SESSION_IDLE_MS, SNAPSHOT_INTERVAL_MS } from '../config/constants'
 import * as entriesApi from '../service/entries'
 import * as versionsApi from '../service/versions'
 import { toAppError, type Attachment, type Entry, type EntryMeta } from '../types/models'
 import * as attach from './attachments'
 import { createExternalWatcher } from './external-watch'
+import { history } from './history.svelte'
 import { toasts } from './toasts.svelte'
 
 export type EditorMode = 'wysiwyg' | 'source'
@@ -28,13 +29,11 @@ class Workspace {
   dirty = $state(false)
   saving = $state(false)
   lastSaved = $state('')
-  versionCount = $state(0)
   shrink = $state<{ removed: number; total: number } | null>(null)
-  versionsOpen = $state(false)
-  versions = $state<Awaited<ReturnType<typeof versionsApi.list>>>([])
 
   #saveTimer: number | null = null
   #idleTimer: number | null = null
+  #snapshotTimer: number | null = null
   #watch = createExternalWatcher({
     get activeId() {
       return workspace.activeId
@@ -84,7 +83,7 @@ class Workspace {
       this.dirty = false
       this.lastSaved = loaded.entry.updated
       await this.#watch.reset(id)
-      await this.#refreshStats(id)
+      await history.refresh(id)
     } catch (e) {
       toasts.error(toAppError(e).message)
     }
@@ -101,7 +100,7 @@ class Workspace {
       this.body = ''
       this.dirty = false
       this.lastSaved = created.updated
-      this.versionCount = 0
+      await history.refresh(created.id)
     } catch (e) {
       toasts.error(toAppError(e).message)
     }
@@ -123,6 +122,7 @@ class Workspace {
     this.dirty = true
     this.#armAutosave()
     this.#armIdle()
+    this.#armSnapshot()
   }
 
   #armAutosave() {
@@ -139,6 +139,27 @@ class Workspace {
       this.#idleTimer = null
       void this.endSession()
     }, SESSION_IDLE_MS)
+  }
+
+  /**
+   * 编辑期间每 2 分钟自动备份一份。
+   * 必须是「重复触发」的定时器而不是每次输入重置的超时——否则连续打字时永远不会备份。
+   */
+  #armSnapshot() {
+    if (this.#snapshotTimer !== null) return
+    this.#snapshotTimer = window.setInterval(() => void this.#tickSnapshot(), SNAPSHOT_INTERVAL_MS)
+  }
+
+  async #tickSnapshot() {
+    if (!this.activeId || !this.editing) return
+    if (this.dirty) await this.flush()
+    await this.snapshotNow()
+  }
+
+  #stopSnapshot() {
+    if (this.#snapshotTimer === null) return
+    window.clearInterval(this.#snapshotTimer)
+    this.#snapshotTimer = null
   }
 
   async flush(allowShrink = false) {
@@ -191,6 +212,7 @@ class Workspace {
       window.clearTimeout(this.#saveTimer)
       this.#saveTimer = null
     }
+    this.#stopSnapshot()
     if (!this.activeId) return
     if (this.dirty) await this.flush()
     await this.snapshotNow()
@@ -200,45 +222,22 @@ class Workspace {
     if (!this.activeId || this.dirty) return
     try {
       const made = await versionsApi.snapshot(this.activeId)
-      if (made) this.versionCount += 1
+      if (made) await history.refresh(this.activeId)
     } catch (e) {
       toasts.error(toAppError(e).message)
     }
   }
 
-  async #refreshStats(id: string) {
-    try {
-      const s = await versionsApi.stats(id)
-      this.versionCount = s.versions
-    } catch {
-      this.versionCount = 0
-    }
-  }
-
-  async loadVersions() {
-    if (!this.activeId) return
-    try {
-      this.versions = await versionsApi.list(this.activeId)
-      this.versionsOpen = true
-    } catch (e) {
-      toasts.error(toAppError(e).message)
-    }
-  }
-
-  async restore(versionId: number) {
-    try {
-      const restored = await versionsApi.restore(versionId)
-      this.active = restored
-      this.title = restored.title
-      this.body = restored.body
-      this.dirty = false
-      this.versionsOpen = false
-      await this.refresh()
-      await this.#refreshStats(restored.id)
-      toasts.ok('已恢复到所选版本')
-    } catch (e) {
-      toasts.error(toAppError(e).message)
-    }
+  /** 从历史恢复后统一落状态：只在这一处改，避免面板和工作区各写一半 */
+  async applyRestored(entry: Entry) {
+    this.active = entry
+    this.title = entry.title
+    this.body = entry.body
+    this.dirty = false
+    this.lastSaved = entry.updated
+    await this.refresh()
+    await history.refresh(entry.id)
+    toasts.ok('已恢复到所选历史状态')
   }
 
   async deleteCurrent() {
@@ -249,6 +248,7 @@ class Workspace {
       this.active = null
       this.title = ''
       this.body = ''
+      history.close()
       await this.refresh()
       toasts.ok('已移入回收站，30 天内可恢复')
     } catch (e) {

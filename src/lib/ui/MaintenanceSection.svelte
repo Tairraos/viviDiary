@@ -1,10 +1,17 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import * as versionsApi from '../service/versions.ts'
+  import { pending } from '../runtime/pending.svelte.ts'
   import { toasts } from '../runtime/toasts.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { toAppError } from '../types/models.ts'
 
   let busy = $state('')
+
+  // 打开设置面板时顺手刷一次未下载数量，菜单项的亮/灰也跟着校正
+  onMount(() => {
+    void pending.refresh()
+  })
 
   async function run(label: string, fn: () => Promise<string>) {
     busy = label
@@ -16,11 +23,26 @@
       busy = ''
     }
   }
+
+  async function downloadAll() {
+    await pending.refresh()
+    if (pending.count === 0) {
+      toasts.ok('云端文件都已在本地')
+      return
+    }
+    await pending.download()
+  }
 </script>
 
 <section class="col">
-  <div class="row"><span>维护</span></div>
+  <div class="row">
+    <span>维护</span>
+    <span class="count">{pending.summary}</span>
+  </div>
   <div class="actions">
+    <button class="act" disabled={!!busy || pending.busy} onclick={downloadAll}>
+      日记全量下载
+    </button>
     <button
       class="act"
       disabled={!!busy}
@@ -72,8 +94,16 @@
   }
 
   .row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     font-size: 12px;
     color: var(--muted);
+  }
+
+  .count {
+    color: var(--faint);
+    font-size: 10.5px;
   }
 
   .actions {

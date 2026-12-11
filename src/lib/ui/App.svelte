@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { listenFileDrop } from '../runtime/dragdrop.ts'
+  import { listenMenu, type MenuAction } from '../runtime/menu.ts'
+  import { pending } from '../runtime/pending.svelte.ts'
   import { settings } from '../runtime/settings.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { todayISO } from '../types/date.ts'
   import Editor from './Editor.svelte'
+  import PendingDialog from './PendingDialog.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import Sidebar from './Sidebar.svelte'
   import Toasts from './Toasts.svelte'
@@ -12,20 +15,26 @@
 
   let booting = $state(true)
   let stopDrop: (() => void) | null = null
+  let stopMenu: (() => void) | null = null
 
   onMount(async () => {
     await settings.load()
     if (settings.hasRoot) await workspace.refresh()
     booting = false
     stopDrop = await listenFileDrop()
+    stopMenu = await listenMenu(act)
     workspace.startWatching()
     window.addEventListener('blur', onWindowBlur)
+    // 启动扫一遍未下载文件；有就弹窗（勾过「以后不提醒」则静静亮菜单项）
+    void pending.boot()
   })
 
   onDestroy(() => {
     workspace.stopWatching()
+    pending.stop()
     window.removeEventListener('blur', onWindowBlur)
     if (stopDrop) stopDrop()
+    if (stopMenu) stopMenu()
   })
 
   /** 失焦等于会话结束：先落盘再拍版本，避免回来时内容丢了 */
@@ -39,25 +48,45 @@
     setTimeout(() => document.getElementById('vd-search')?.focus(), 30)
   }
 
+  /**
+   * 菜单和键盘可能对同一次按键各触发一次（菜单快捷键会先在系统层被拦下）。
+   * 这里按动作做 300ms 去重，两边都接得住又不会真跑两次。
+   */
+  let lastAction: MenuAction | null = null
+  let lastAt = 0
+
+  function act(action: MenuAction) {
+    const now = Date.now()
+    if (action === lastAction && now - lastAt < 300) return
+    lastAction = action
+    lastAt = now
+
+    if (action === 'new_entry') void workspace.createOn(todayISO())
+    else if (action === 'save') void workspace.flush()
+    else if (action === 'search') void switchToSearch()
+    else if (action === 'settings') settings.panelOpen = true
+    else if (action === 'download_all') void pending.download()
+  }
+
+  const KEYMAP: Record<string, MenuAction> = {
+    s: 'save',
+    f: 'search',
+    n: 'new_entry',
+    ',': 'settings',
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (!(e.metaKey || e.ctrlKey)) return
     const key = e.key.toLowerCase()
-    if (key === 's') {
-      e.preventDefault()
-      void workspace.flush()
-    } else if (key === 'f') {
-      e.preventDefault()
-      void switchToSearch()
-    } else if (key === 'e') {
+    if (key === 'e') {
       e.preventDefault()
       workspace.mode = workspace.mode === 'wysiwyg' ? 'source' : 'wysiwyg'
-    } else if (key === 'n') {
-      e.preventDefault()
-      void workspace.createOn(todayISO())
-    } else if (e.key === ',') {
-      e.preventDefault()
-      settings.panelOpen = true
+      return
     }
+    const action = KEYMAP[key]
+    if (!action) return
+    e.preventDefault()
+    act(action)
   }
 </script>
 
@@ -92,6 +121,10 @@
       </div>
     </div>
   </div>
+{/if}
+
+{#if pending.promptOpen}
+  <PendingDialog />
 {/if}
 
 <Toasts />

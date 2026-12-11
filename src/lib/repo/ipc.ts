@@ -3,11 +3,14 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import type {
   AttachResult,
+  CloudVersion,
+  DownloadReport,
   Entry,
   EntryList,
   EntryStats,
   FontCatalog,
   LoadedEntry,
+  PendingScan,
   SaveOutcome,
   SearchHit,
   Settings,
@@ -55,6 +58,21 @@ export const api = {
   purgeTrash: (days?: number) => invoke<number>('purge_trash', { days }),
   revealAssets: (id: string) => invoke<void>('reveal_assets', { id }),
   entryMtime: (id: string) => invoke<number>('entry_mtime', { id }),
+
+  // 云端周历史（跟着 iCloud 走的那份）
+  listCloudVersions: (id: string) => invoke<CloudVersion[]>('list_cloud_versions', { id }),
+  readCloudVersion: (id: string, week: string) =>
+    invoke<string>('read_cloud_version', { id, week }),
+  restoreCloudVersion: (id: string, week: string) =>
+    invoke<Entry>('restore_cloud_version', { id, week }),
+
+  // 未下载文件（iCloud 占位桩）
+  scanPending: () => invoke<PendingScan>('scan_pending'),
+  downloadAllPending: () => invoke<DownloadReport>('download_all_pending'),
+  setDownloadMenuEnabled: (enabled: boolean) =>
+    invoke<void>('set_download_menu_enabled', { enabled }),
+  setNeverRemindDownload: (value: boolean) =>
+    invoke<Settings>('set_never_remind_download', { value }),
 }
 
 /** 附件绝对路径 → 可在 <img>/<video> 里用的 asset: URL */

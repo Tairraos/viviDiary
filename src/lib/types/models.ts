@@ -87,6 +87,28 @@ export interface Settings {
   sidebar_width: number
   last_entry_id: string | null
   view_mode: ViewMode
+  /** 启动时发现未下载文件不再弹窗 */
+  never_remind_download: boolean
+}
+
+/** iCloud 把长期未用的文件换成 `.xxx.icloud` 占位桩，这里是扫出来的结果 */
+export interface PendingScan {
+  pending: number
+  /** 真实路径（去掉前导点与 .icloud 后缀） */
+  files: string[]
+}
+
+export interface DownloadReport {
+  /** 已发出的下载请求数，不代表已经落地 */
+  requested: number
+  failed: number
+}
+
+/** 云端周版本：`_history/<年>/<id>/<年>-W<周>.md` */
+export interface CloudVersion {
+  week: string
+  path: string
+  size: number
 }
 
 export interface FontCatalog {

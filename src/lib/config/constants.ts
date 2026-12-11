@@ -8,6 +8,8 @@ export const AUTOSAVE_MS = 800
 export const TITLE_DEBOUNCE_MS = 500
 /** 空闲多久判定会话结束、生成版本快照（需求 §9） */
 export const SESSION_IDLE_MS = 5 * 60 * 1000
+/** 编辑中每 2 分钟自动打一份本地快照（需求 §9 D11） */
+export const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000
 /** 搜索输入防抖 */
 export const SEARCH_DEBOUNCE_MS = 180
 /** 误改拦截阈值：删除超过原文这个比例需二次确认（需求 §9） */
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebar_width: 300,
   last_entry_id: null,
   view_mode: 'tree',
+  never_remind_download: false,
 }
 
 /** 备用字体栈，避免用户选的字体缺字时掉到系统默认衬线 */

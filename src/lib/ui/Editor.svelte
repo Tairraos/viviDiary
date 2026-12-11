@@ -1,6 +1,7 @@
 <script lang="ts">
   import { charCount } from '../service/entries.ts'
   import { imageFilesFrom } from '../service/media.ts'
+  import { history } from '../runtime/history.svelte.ts'
   import { toasts } from '../runtime/toasts.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { formatDateTime } from '../types/date.ts'
@@ -67,9 +68,41 @@
         <button onclick={toggleMode} title="切换 所见即所得 / 源码 (Cmd+E)">
           {mode === 'wysiwyg' ? '源码' : '所见即所得'}
         </button>
-        <button onclick={() => workspace.loadVersions()} title="历史版本">
-          版本 {workspace.versionCount}
-        </button>
+        <!-- 有历史才出现：没历史时显示一个点不动的图标只会让人以为坏了 -->
+        {#if history.hasAny}
+          <button
+            class="icon"
+            onclick={() => workspace.activeId && history.openPanel(workspace.activeId)}
+            title="历史版本（{history.local.length} 个本地快照 / {history.cloud
+              .length} 个云端周版本）"
+            aria-label="历史版本"
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M8 2.4a5.6 5.6 0 1 1-5.2 3.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M2.3 2.5v3.5h3.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M8 5v3.4l2.3 1.3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        {/if}
         <button onclick={() => workspace.deleteCurrent()} title="移入回收站">删除</button>
       </div>
     </header>
@@ -108,7 +141,7 @@
     />
   {/if}
 
-  {#if workspace.versionsOpen}
+  {#if history.open}
     <VersionPanel />
   {/if}
 {/if}
@@ -164,6 +197,19 @@
   .tools button:hover {
     border-color: var(--border);
     color: var(--fg);
+  }
+
+  .tools .icon {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    color: var(--muted);
+  }
+
+  .tools .icon:hover {
+    color: var(--accent);
   }
 
   .body {
