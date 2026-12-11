@@ -1,0 +1,64 @@
+# 前端约定
+
+> 前端只做「显示与输入」。任何需要读写磁盘、压缩图片、算版本的事都在 Rust 侧。
+
+## 1. 状态放在哪
+
+| 状态 | 位置 | 理由 |
+|---|---|---|
+| 当前日记、草稿正文、脏标记、保存时序 | `runtime/workspace.svelte.ts` | 只有一处能决定「何时写盘」，散开必然出现竞态 |
+| 条目列表、冲突副本、跳过计数 | 同上 | 与保存同源 |
+| 设置、字体目录、字号 | `runtime/settings.svelte.ts` | 改动即生效，要能立刻写 CSS 变量 |
+| 搜索词与命中 | `runtime/search.svelte.ts` | 输入防抖与结果生命周期独立于编辑 |
+| 提示条 | `runtime/toasts.svelte.ts` | 全局单例 |
+| 侧栏折叠、lightbox 下标、面板开关 | 组件内 `$state` | 纯 UI 局部状态，不进 store |
+
+**硬规矩**：一个状态只在一个地方被写。组件通过 store 的方法改状态，不直接给 store 的字段赋值（`settings.panelOpen = true` 这类开关字段除外——它没有不变量）。
+
+## 2. Svelte 5 用法
+
+- 一律 runes（`$state` / `$derived` / `$effect` / `$props`），不用 `export let`、不用 stores API。
+- store 用 **class + 私有字段**：`class Workspace { entries = $state([]) }`，模块底部 `export const workspace = new Workspace()`。比工厂函数更好读，也便于 `#private` 保护内部时序。
+- `$derived` 只用来算**纯函数结果**（字数、树结构、编辑器 key）。带副作用的逻辑写进方法。
+- `$effect` 只用于「必须与外部世界同步」的场景。本项目只有一处：把 Milkdown 实例挂到 DOM 上。**不要用 `$effect` 驱动数据加载**，加载写在 `onMount` 或事件回调里。
+- 组件对外只通过 `$props()` 接收数据；需要调方法的（如 `Lightbox.index`）用 `$bindable()`。
+
+## 3. 分层落地
+
+```
+ui/        *.svelte                      组件，只调用 runtime 的 store 方法
+runtime/   *.svelte.ts                   状态与时序（自动保存、版本触发、轮询）
+service/   *.ts                          用例（保存、搜索、附件编排）
+repo/      ipc.ts                        唯一的 invoke 调用点
+config/    constants.ts                  常量与默认值
+types/     models.ts / date.ts           模型与纯函数
+```
+
+- `ui` 不得出现 `invoke`、`convertFileSrc`、`join` 路径拼接。
+- `service` 只调 `repo`，不持有状态。
+- `types` 是纯类型和纯函数，不得 import 任何运行时有副作用的东西。
+
+## 4. Milkdown 集成
+
+- 用 `Crepe`（框架无关），在 `$effect` 里 `new Crepe({ root, defaultValue })` → `await create()`，`return` 时 `destroy()`。
+- **重建键**：`${activeId}:${mode}`。换日记或切换所见即所得/源码时整体重建，不做增量 patch——增量同步两个编辑器的光标与选区是纯亏本生意。
+- 单一真源是 `workspace.body`。Crepe 的 `markdownUpdated` 回写 body；它自己因程序化写入触发时不回传（`silent` 标记）。
+- 关掉 `ImageBlock` 特性：正文不允许插图（验收 V7）。粘贴图片在外层 `onpaste` 里拦截成附件。
+- 主题：`frame.css` 的结构 + `ui/milkdown-theme.css` 用 `!important` 覆盖调色板。覆盖必须带注释说明为什么用 `!important`（Crepe 把变量定义在 `.milkdown` 自身上，父级继承压不过）。
+
+## 5. 时序规则
+
+| 动作 | 时机 | 实现位置 |
+|---|---|---|
+| 落盘 | 编辑停顿 800ms | `workspace.#armAutosave` |
+| 强制落盘 | 切日记 / 失焦 / `Cmd+S` | `workspace.flushNow` / `endSession` |
+| 版本快照 | 会话结束（空闲 5 分钟 / 切走 / 失焦） | `workspace.endSession` |
+| 外部改动检查 | 每 25 秒查一次 mtime | `runtime/external-watch.ts` |
+| 搜索 | 输入防抖 180ms | `search.setQuery` |
+
+**版本必须先落盘再拍快照**：快照读的是磁盘文件，脏着拍等于把旧内容存成版本。
+
+## 6. 类型
+
+- 字段名与 Rust 的 serde 输出一致（`snake_case`），不在前端做驼峰映射——多一层映射就多一处能写错的地方。
+- 命令失败时抛的是 `{ kind, message, removed?, total? }`，用 `toAppError` 归一化后按 `kind` 分派，不要匹配 message 文本。

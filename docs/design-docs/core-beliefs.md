@@ -44,8 +44,8 @@
 
 ## 四、本项目的硬约束（会被 linter / 结构测试守住的）
 
-1. 分层依赖单向：`ui → app → core → infra`，禁止反向与跨层直连。
-2. 文件系统与数据库只在 `infra` 层触碰；`ui` 层不得直接读写磁盘。
+1. 分层依赖单向：`ui → runtime → service → repo → config → types`，禁止反向与跨层直连（由 `scripts/check-arch.mjs` R1 守）。早期草稿写的 `ui → app → core → infra` 与实际目录不符，已按落地结构更正。
+2. 文件系统与数据库只在 Rust 侧与前端 `repo` 层触碰；`ui` 层不得直接读写磁盘（R2 守）。
 3. 日记文件写入必须原子（临时文件 + rename）；任何直接 `write` 终态路径的实现视为缺陷。
 4. 日记正文禁止出现图片/视频节点；媒体只能进入 `attachments`。
 5. `index.db` 与版本库不得出现在用户日记根目录（iCloud 目录）内。

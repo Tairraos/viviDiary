@@ -21,45 +21,75 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 
 ## 2. Rust 侧职责
 
-> **状态说明**：下表 `src-tauri/src/*.rs` 是**规划中的文件**，Day 0 只建骨架，实际实现随阶段 C 落地。未见到的文件不代表可以跳过——新建时必须落在下表指定的位置，不允许在实际实现时另开新层。
+> 状态：**已实现**（阶段 C）。下表每个文件都真实存在且被 `cargo test` 覆盖。
 
-前端不做重活，以下在 Rust：
-
-| 能力 | 位置 | 说明 |
+| 能力 | 文件 | 说明 |
 |---|---|---|
-| 图片压缩 | `src-tauri/src/image.rs` | EXIF 旋转 → 长边 ≤1920 → JPEG q90 |
-| 附件落盘 | `src-tauri/src/attachment.rs` | 命名 `<序号>-<sha256前8>.ext`、去重、写 `.assets/` |
-| 原子写 | `src-tauri/src/fs.rs` | 临时文件 → fsync → rename |
-| 索引与版本 | `src-tauri/src/index.rs` | SQLite + FTS5（trigram）、`versions` / `version_blobs` |
-| 命令层 | `src-tauri/src/commands.rs` | 对外暴露的 `invoke` 入口 |
+| 原子写 / 回收站 / iCloud 脏状态识别 | `src-tauri/src/fs.rs` | 临时文件 → fsync → rename；冲突副本与 `.icloud` 占位桩判定 |
+| 条目解析与序列化 | `src-tauri/src/entry.rs` | front-matter 往返、ID 规则、正文媒体校验（V7） |
+| 图片管线 | `src-tauri/src/image.rs` | EXIF 旋转 → 长边 ≤1920 → JPEG q90；合规 JPEG 原样复制 |
+| 附件落盘 | `src-tauri/src/attachment.rs` | `<序号>-<sha256前8>.<ext>`、内容去重、路径穿越防护、视频 500MB 上限 |
+| 索引 | `src-tauri/src/index.rs` | SQLite + FTS5 `trigram`、增量校验、检索 |
+| 版本 | `src-tauri/src/versions.rs` | zstd 快照、sha256 去重、GFS 清理、每周 `VACUUM INTO` → zip |
+| 设置 | `src-tauri/src/settings.rs` | `settings.json`、字号/侧栏宽度夹取、字体导入 |
+| 共享状态 | `src-tauri/src/state.rs` | 根目录、设置、索引连接、asset 协议 scope |
+| 错误 | `src-tauri/src/error.rs` | 序列化为 `{kind, message, removed?, total?}` |
+| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_media.rs` / `commands_maint.rs` | 四组命令，按域拆分以守住 300 行/文件 |
+| 组装 | `src-tauri/src/lib.rs` | 注册插件、state 与全部命令 |
+
+**Rust 文件规模**：单文件上限 300 行由 `scripts/check-arch.mjs` R3 守。超限时拆模块（`index_tests.rs` / `versions_tests.rs` 就是这么来的），不改阈值。
+
+## 2.5 前端分层落点
+
+```
+src/lib/types/    models.ts（模型与错误归一化）、date.ts（日期与树结构的纯函数）
+src/lib/config/   constants.ts（8 个时序常量 + 字体栈 + 默认设置）
+src/lib/repo/     ipc.ts（唯一的 invoke 调用点 + asset URL 转换）
+src/lib/service/  entries.ts、media.ts、versions.ts（用例，无状态）
+src/lib/runtime/  workspace / settings / search / toasts（.svelte.ts runes 单例）
+                  attachments.ts、external-watch.ts、dragdrop.ts（时序与副作用）
+src/lib/ui/       App + Sidebar + 三视图 + 编辑器 + 附件栏 + 三个弹层
+```
 
 ## 3. 关键数据流
 
 **保存一篇日记**
 
 ```
-ui(编辑器) → runtime.save(entry) → service.saveEntry
-  → service 校验（含误改拦截：删除量 >30% 需二次确认）
-  → repo.writeAtomic(entry.md)        # 临时文件 + rename
-  → service.maybeSnapshot(entry)      # 会话结束才生成版本
-  → repo.upsertIndex(entry)           # FTS5 增量更新
+ui(编辑器) → runtime.workspace.flush()
+  → service.saveEntry → repo/api.saveEntry → invoke('save_entry')
+    → Rust: 正文媒体校验（V7）→ 误改拦截（删除 >30% 返回 shrink_blocked）
+    → Rust: entry::render → fs::atomic_write（临时文件 + fsync + rename）
+    → Rust: index.upsert（FTS5 增量）
+  → 失败时按 error.kind 分派：shrink_blocked → 弹确认框，其余 → 提示条
+```
+
+**会话结束（切日记 / 空闲 5 分钟 / 失焦）**
+
+```
+workspace.endSession()
+  → 若有脏改动：先 flush（快照读的是磁盘，脏着拍等于存了旧内容）
+  → versions::snapshot(sha256 去重 → zstd → versions/version_blobs) → GFS prune
 ```
 
 **粘贴一张图片**
 
 ```
-ui(onPaste) → runtime.attachImage(bytes) → service.addAttachment
-  → image.compress(≤1920, q90)  → repo.putAttachment(.assets/)
-  → service 更新 front-matter.attachments（追加到末尾）
+ui(onpaste 拦截) → runtime.attachments.attachBlobs
+  → service.media.addClipboardImage（Blob → base64）
+  → invoke('attach_clipboard')
+    → image::process（EXIF 旋转 → 长边 ≤1920 → JPEG q90）
+    → attachment::ingest_image（sha256 去重 → 原子写 .assets/）
+    → 追加 front-matter.attachments → 原子写 .md → index.upsert
 ```
 
-**读取远程（iCloud 拉下的新版本）**
+**外部改动（iCloud 拉下新版本）**
 
 ```
-启动/定时 → repo.listEntries() 比对 mtime+size
-  → 未变：跳过
-  → 变了且本地无未保存改动：重载
-  → 变了且本地有改动：标记冲突，不自动合并
+每 25s → versionsApi.mtime(id)
+  → 不变：跳过
+  → 变了且本地无未保存改动：重新载入并提示
+  → 变了且本地有改动：只提示一次，不合并
 ```
 
 ## 4. 边界规则（为什么这样切）
@@ -76,5 +106,8 @@ ui(onPaste) → runtime.attachImage(bytes) → service.addAttachment
 | 分层方向、ui 纯净、文件行数 | `scripts/check-arch.mjs`（R1–R3） |
 | 常驻文档存在性 | `scripts/check-arch.mjs`（R4） |
 | 三处版本号一致 | `scripts/guard-version.mjs` |
-| 正文无媒体节点 | 序列化层单元测试（阶段 C 接入） |
-| 原子写 | `src-tauri/src/fs.rs` 的测试（阶段 C 接入） |
+| 正文无媒体节点 | `entry::find_media_in_body` 单测 + 保存时拒绝（V7） |
+| 原子写 | `fs::atomic_write` 单测（残留 `.tmp` 不污染终态） |
+| 版本可恢复 | `versions` 单测（V4：3 次编辑 3 个可恢复版本） |
+| 中文检索 | `index` 单测（V3：1000 篇 <100ms，含 2 字查询兜底） |
+| 图像压缩 | `image` 单测（V1：4000×3000 → 1920 长边、体积下降） |

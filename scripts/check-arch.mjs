@@ -25,9 +25,14 @@ const FORBIDDEN_IN_UI = [
 const REQUIRED_DOCS = [
   'AGENTS.md',
   'ARCHITECTURE.md',
+  'DESIGN.md',
+  'FRONTEND.md',
+  'RELIABILITY.md',
+  'SECURITY.md',
   'docs/CI.md',
   'docs/requirements.md',
   'docs/design-docs/core-beliefs.md',
+  'docs/product-specs/index.md',
   'docs/exec-plans/tech-debt-tracker.md',
 ]
 

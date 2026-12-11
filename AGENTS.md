@@ -11,6 +11,9 @@ viviDiary：单人自用的 macOS Markdown 日记应用。日记是**纯文件**
 - 架构总览：`ARCHITECTURE.md`
 - 操作原则与技术栈结论：`docs/design-docs/core-beliefs.md`
 - 需求（唯一事实来源）：`docs/requirements.md`
+- 交互规格（三视图/编辑器/附件）：`docs/product-specs/index.md`
+- 视觉规范：`DESIGN.md`　前端约定：`FRONTEND.md`
+- 可靠性：`RELIABILITY.md`　安全边界：`SECURITY.md`
 - CI 与发布决定：`docs/CI.md`
 - 当前执行计划：`docs/exec-plans/active/`
 - 已知技术债：`docs/exec-plans/tech-debt-tracker.md`
@@ -32,7 +35,8 @@ pnpm dev            # 开发（tauri dev）
 pnpm build          # 前端构建
 pnpm check          # svelte-check 类型检查
 pnpm lint           # eslint
-pnpm test           # 结构门禁 + 单元测试
+pnpm test           # 结构门禁 + 前端单测
+cd src-tauri && cargo test   # Rust 单测（29 个，覆盖 V1–V4/V6/V7）
 pnpm arch           # 只跑结构门禁
 pnpm guard:version  # 三处版本号一致性
 pnpm release:local  # 升版本 + 构建 .app → release/
@@ -43,13 +47,13 @@ pnpm clean:all      # 全量清理（会触发重新编译）
 
 | 路径 | 内容 |
 |---|---|
-| `src/lib/types/` | 纯类型与领域模型，无副作用 |
-| `src/lib/config/` | 设置、常量、路径解析 |
-| `src/lib/repo/` | 文件与数据库访问（唯一允许碰磁盘的层） |
-| `src/lib/service/` | 业务用例：保存、同步、版本、附件处理 |
-| `src/lib/runtime/` | Tauri 命令、事件、生命周期 |
-| `src/lib/ui/` | Svelte 组件与视图 |
-| `src-tauri/src/` | Rust 侧：图像压缩、SQLite、文件 IO、命令注册 |
+| `src/lib/types/` | 模型（`models.ts`）与纯函数（`date.ts`：日历格、日期树、片段切分） |
+| `src/lib/config/` | 常量与默认值（8 个时序参数、字体栈） |
+| `src/lib/repo/` | `ipc.ts`：唯一的 `invoke` 调用点 |
+| `src/lib/service/` | 无状态用例：entries / media / versions |
+| `src/lib/runtime/` | runes 单例 store + 时序（自动保存、版本触发、外部改动轮询、文件拖放） |
+| `src/lib/ui/` | Svelte 组件：侧栏三视图、Milkdown 编辑器、附件栏、弹层 |
+| `src-tauri/src/` | Rust：`fs` `entry` `image` `attachment` `index` `versions` `settings` `state` + 四组命令 |
 | `scripts/` | 门禁与发布脚本 |
 | `docs/` | 记录系统（需求、设计、计划、CI 决定） |
 
@@ -65,6 +69,6 @@ pnpm clean:all      # 全量清理（会触发重新编译）
 ## 下一步去哪看
 
 - 要写代码 → `ARCHITECTURE.md`（分层与边界）
-- 要动界面 → `docs/product-specs/`（阶段 B 建立）
+- 要动界面 → `docs/product-specs/index.md` + `DESIGN.md` + `FRONTEND.md`
 - 要动发布 → `docs/CI.md`
 - 要查历史决策 → `docs/design-docs/core-beliefs.md` 第三节
