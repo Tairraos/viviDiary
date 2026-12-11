@@ -10,6 +10,8 @@
 | 条目列表、冲突副本、跳过计数 | 同上 | 与保存同源 |
 | 设置、字体目录、字号 | `runtime/settings.svelte.ts` | 改动即生效，要能立刻写 CSS 变量 |
 | 搜索词与命中 | `runtime/search.svelte.ts` | 输入防抖与结果生命周期独立于编辑 |
+| 历史（本地快照 + 云端周版本）、面板开关 | `runtime/history.svelte.ts` | 两份来源不同的历史要一起展示；恢复动作只返回 `Entry`，落状态统一在 workspace |
+| 未下载文件计数、启动弹窗、下载复查 | `runtime/pending.svelte.ts` | 下载是异步的，复查节奏集中在一处 |
 | 提示条 | `runtime/toasts.svelte.ts` | 全局单例 |
 | 侧栏折叠、lightbox 下标、面板开关 | 组件内 `$state` | 纯 UI 局部状态，不进 store |
 
@@ -52,11 +54,18 @@ types/     models.ts / date.ts           模型与纯函数
 |---|---|---|
 | 落盘 | 编辑停顿 800ms | `workspace.#armAutosave` |
 | 强制落盘 | 切日记 / 失焦 / `Cmd+S` | `workspace.flushNow` / `endSession` |
+| 版本快照 | 编辑中每 2 分钟（`setInterval`，连续打字不漏） | `workspace.#armSnapshot` |
 | 版本快照 | 会话结束（空闲 5 分钟 / 切走 / 失焦） | `workspace.endSession` |
 | 外部改动检查 | 每 25 秒查一次 mtime | `runtime/external-watch.ts` |
+| 未下载复查 | 下载后每 4 秒扫一次，最多 20 轮 | `pending.#watchDownloads` |
 | 搜索 | 输入防抖 180ms | `search.setQuery` |
+| 菜单动作 | 原生菜单 → 事件 → `act()`，同动作 300ms 去重 | `runtime/menu.ts` / `App.svelte` |
 
 **版本必须先落盘再拍快照**：快照读的是磁盘文件，脏着拍等于把旧内容存成版本。
+
+**日历的滚动定位**由组件自己负责（`CalendarView` 里 `scrollHost()` 向上找溢出容器再 `scrollTo`）。不放在 store 里：它是一次性 DOM 行为，没有跨视图状态。
+
+**快捷键可能来自两处**：原生菜单的 accelerator 与 webview 的 `keydown`。两边都接到同一个 `act()`，按动作做 300ms 去重——这样无论系统先拦哪边都只跑一次。
 
 ## 6. 类型
 

@@ -30,12 +30,14 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 | 图片管线 | `src-tauri/src/image.rs` | EXIF 旋转 → 长边 ≤1920 → JPEG q90；合规 JPEG 原样复制 |
 | 附件落盘 | `src-tauri/src/attachment.rs` | `<序号>-<sha256前8>.<ext>`、内容去重、路径穿越防护、视频 500MB 上限 |
 | 索引 | `src-tauri/src/index.rs` | SQLite + FTS5 `trigram`、增量校验、检索 |
-| 版本 | `src-tauri/src/versions.rs` | zstd 快照、sha256 去重、GFS 清理、每周 `VACUUM INTO` → zip |
+| 版本 | `src-tauri/src/versions.rs` | zstd 快照、sha256 去重、小时/天/周三级清理、每周 `VACUUM INTO` → zip |
+| 云端周历史 | `src-tauri/src/history.rs` | `_history/<年>/<id>/<年>-W<周>.md`，同周覆盖、每篇最多 3 个 |
+| 未下载文件 | `src-tauri/src/pending.rs` | 扫 `.icloud` 占位桩（正文/历史/归档三目录）、`brctl download` 触发 |
 | 设置 | `src-tauri/src/settings.rs` | `settings.json`、字号/侧栏宽度夹取、字体导入 |
 | 共享状态 | `src-tauri/src/state.rs` | 根目录、设置、索引连接、asset 协议 scope |
 | 错误 | `src-tauri/src/error.rs` | 序列化为 `{kind, message, removed?, total?}` |
-| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_media.rs` / `commands_maint.rs` | 四组命令，按域拆分以守住 300 行/文件 |
-| 组装 | `src-tauri/src/lib.rs` | 注册插件、state 与全部命令 |
+| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_media.rs` / `commands_maint.rs` / `commands_history.rs` / `commands_pending.rs` | 六组命令，按域拆分以守住 300 行/文件 |
+| 组装 | `src-tauri/src/lib.rs` | 建原生菜单（含【日记全量下载】的动态亮/灰）、注册插件、state 与全部命令 |
 
 **Rust 文件规模**：单文件上限 300 行由 `scripts/check-arch.mjs` R3 守。超限时拆模块（`index_tests.rs` / `versions_tests.rs` 就是这么来的），不改阈值。
 
