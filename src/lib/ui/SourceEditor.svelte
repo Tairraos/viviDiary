@@ -88,14 +88,11 @@
         wrapInline(wrap[0], wrap[1], action === 'code' ? '代码' : '强调')
         return
       }
-      if (action === 'table') {
-        insertBlock('| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |')
-        return
-      }
       if (action === 'hr') {
         insertBlock('---')
         return
       }
+      if (action === 'paragraph') return eachSelectedLine(() => '')
       if (action === 'quote') return eachSelectedLine(() => '> ')
       if (action === 'ul') return eachSelectedLine(() => '- ')
       if (action === 'ol') return eachSelectedLine((i) => `${i + 1}. `)

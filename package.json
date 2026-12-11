@@ -1,7 +1,7 @@
 {
   "name": "vividiary",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.1.9",
   "type": "module",
   "description": "macOS 本地优先的 Markdown 日记应用（Tauri 2 + Svelte 5）",
   "packageManager": "pnpm@10.15.0",

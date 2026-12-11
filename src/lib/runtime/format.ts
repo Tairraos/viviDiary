@@ -4,6 +4,7 @@
 // 工具栏不该知道现在用的是哪个；它只要求「有人接住这些动作」。
 
 export type FormatAction =
+  | 'paragraph'
   | 'h1'
   | 'h2'
   | 'h3'
@@ -17,10 +18,6 @@ export type FormatAction =
   | 'quote'
   | 'ul'
   | 'ol'
-  | 'table'
-  | 'row-add'
-  | 'col-add'
-  | 'cell-del'
   | 'hr'
 
 export interface Formatter {

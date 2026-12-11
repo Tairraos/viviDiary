@@ -6,12 +6,11 @@
     action: FormatAction
     icon: string
     title: string
-    /** 只在光标位于表格内时出现 */
-    inTable?: boolean
   }
 
   const GROUPS: Item[][] = [
     [
+      { action: 'paragraph', icon: 'pilcrow', title: '正文' },
       { action: 'h1', icon: 'heading-1', title: '一级标题' },
       { action: 'h2', icon: 'heading-2', title: '二级标题' },
       { action: 'h3', icon: 'heading-3', title: '三级标题' },
@@ -29,24 +28,11 @@
       { action: 'quote', icon: 'quote', title: '引用' },
       { action: 'ul', icon: 'list', title: '无序列表' },
       { action: 'ol', icon: 'list-ordered', title: '有序列表' },
-    ],
-    [
-      { action: 'table', icon: 'table-2', title: '插入表格' },
-      { action: 'row-add', icon: 'row-add', title: '下方插入行', inTable: true },
-      { action: 'col-add', icon: 'col-add', title: '右侧插入列', inTable: true },
-      {
-        action: 'cell-del',
-        icon: 'cell-del',
-        title: '删除所选单元格（含整行/整列）',
-        inTable: true,
-      },
       { action: 'hr', icon: 'minus', title: '分隔线' },
     ],
   ]
 
   let active = $state<FormatAction[]>([])
-  /** 光标是否在表格里；行列按钮据此显隐 */
-  let inTable = $derived(active.includes('table'))
 
   /**
    * 选区变了就重算高亮。
@@ -71,19 +57,17 @@
   {#each GROUPS as group, gi (gi)}
     {#if gi > 0}<span class="sep"></span>{/if}
     {#each group as item (item.action)}
-      {#if !item.inTable || inTable}
-        <button
-          class="btn"
-          class:on={active.includes(item.action)}
-          title={item.title}
-          aria-label={item.title}
-          aria-pressed={active.includes(item.action)}
-          {onmousedown}
-          onclick={() => applyFormat(item.action)}
-        >
-          <Icon name={item.icon} size={15} />
-        </button>
-      {/if}
+      <button
+        class="btn"
+        class:on={active.includes(item.action)}
+        title={item.title}
+        aria-label={item.title}
+        aria-pressed={active.includes(item.action)}
+        {onmousedown}
+        onclick={() => applyFormat(item.action)}
+      >
+        <Icon name={item.icon} size={15} />
+      </button>
     {/each}
   {/each}
 </div>

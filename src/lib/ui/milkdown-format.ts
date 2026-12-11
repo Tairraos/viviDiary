@@ -4,13 +4,7 @@
 // 样式、命令三件事；而且命令逻辑可以脱开 Svelte 单独读。
 
 import type { Crepe } from '@milkdown/crepe'
-import { commandsCtx, editorViewCtx } from '@milkdown/kit/core'
-import {
-  addColAfterCommand,
-  addRowAfterCommand,
-  deleteSelectedCellsCommand,
-  insertTableCommand,
-} from '@milkdown/kit/preset/gfm'
+import { editorViewCtx } from '@milkdown/kit/core'
 import { lift, setBlockType, toggleMark, wrapIn } from '@milkdown/kit/prose/commands'
 import { NodeSelection } from '@milkdown/kit/prose/state'
 import type { EditorState } from '@milkdown/kit/prose/state'
@@ -63,18 +57,9 @@ export function createMilkdownFormatter(crepe: Crepe): Formatter {
         const { schema } = state
         const focus = () => view.focus()
 
-        if (action === 'table') {
-          ctx.get(commandsCtx).call(insertTableCommand.key, { row: 3, col: 3 })
-          focus()
-          return
-        }
-
-        // 表格行列编辑：命令只在光标位于表格内时有效，工具栏也只在那种时候显示按钮
-        if (action === 'row-add' || action === 'col-add' || action === 'cell-del') {
-          const commands = ctx.get(commandsCtx)
-          if (action === 'row-add') commands.call(addRowAfterCommand.key)
-          if (action === 'col-add') commands.call(addColAfterCommand.key)
-          if (action === 'cell-del') commands.call(deleteSelectedCellsCommand.key)
+        if (action === 'paragraph') {
+          const { paragraph } = schema.nodes
+          if (paragraph) setBlockType(paragraph)(state, view.dispatch, view)
           focus()
           return
         }
@@ -143,8 +128,8 @@ export function createMilkdownFormatter(crepe: Crepe): Formatter {
           if (inNode(state, schema.nodes.blockquote)) out.push('quote')
           if (inNode(state, schema.nodes.bullet_list)) out.push('ul')
           if (inNode(state, schema.nodes.ordered_list)) out.push('ol')
-          // 在表格里就顺手把行列按钮放出来（工具栏靠这个标记决定显示与否）
-          if (inNode(state, schema.nodes.table)) out.push('table')
+          // 光标在普通段落里（既不是标题也不是引用/列表）就把「正文」点亮
+          if (state.selection.$from.parent.type.name === 'paragraph') out.push('paragraph')
           if (state.selection instanceof NodeSelection) out.push('hr')
           return out
         })

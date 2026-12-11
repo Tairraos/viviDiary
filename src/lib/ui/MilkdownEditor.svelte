@@ -7,6 +7,7 @@
   import './milkdown-theme.css'
   import { createMilkdownFormatter } from './milkdown-format.ts'
   import { underlineMark, underlineRemark } from './milkdown-underline.ts'
+  import { CREPE_FEATURE_CONFIGS, CREPE_FEATURES } from './milkdown-zh.ts'
 
   interface Props {
     /** 重建键：换日记、切换模式、恢复版本时变化 */
@@ -35,12 +36,9 @@
         const instance = new Crepe({
           root: host,
           defaultValue: initial,
-          // 正文禁止插图：关掉图片块，粘贴图片改由外层拦截转附件
-          // 表格显式打开：工具栏的「插入表格」与行列编辑都依赖这个特性
-          features: {
-            [Crepe.Feature.ImageBlock]: false,
-            [Crepe.Feature.Table]: true,
-          },
+          // 开关与中文文案集中在 milkdown-zh.ts：图片/表格/数学公式都关掉
+          features: CREPE_FEATURES,
+          featureConfigs: CREPE_FEATURE_CONFIGS,
         })
         instance.on((listener) => {
           listener.markdownUpdated((_ctx, markdown, prev) => {
