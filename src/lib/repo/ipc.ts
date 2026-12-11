@@ -1,0 +1,67 @@
+// Tauri 命令的唯一调用点。上层不许直接 invoke，改名或加参数只改这里。
+
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import type {
+  AttachResult,
+  Entry,
+  EntryList,
+  EntryStats,
+  FontCatalog,
+  LoadedEntry,
+  SaveOutcome,
+  SearchHit,
+  Settings,
+  VersionMeta,
+} from '../types/models'
+
+export const api = {
+  // 设置
+  getSettings: () => invoke<Settings>('get_settings'),
+  saveSettings: (next: Settings) => invoke<Settings>('save_settings', { next }),
+  pickRootFolder: () => invoke<Settings | null>('pick_root_folder'),
+  listFonts: () => invoke<FontCatalog>('list_fonts'),
+  importFontFile: () => invoke<string | null>('import_font_file'),
+
+  // 日记
+  listEntries: () => invoke<EntryList>('list_entries'),
+  loadEntry: (id: string) => invoke<LoadedEntry>('load_entry', { id }),
+  createEntry: (date: string) => invoke<Entry>('create_entry', { date }),
+  saveEntry: (input: { id: string; title: string; body: string; allow_shrink: boolean }) =>
+    invoke<SaveOutcome>('save_entry', { input }),
+  deleteEntry: (id: string) => invoke<void>('delete_entry', { id }),
+  searchEntries: (query: string, limit?: number) =>
+    invoke<SearchHit[]>('search_entries', { query, limit }),
+
+  // 附件
+  attachPaths: (id: string, paths: string[]) => invoke<AttachResult>('attach_paths', { id, paths }),
+  attachClipboard: (id: string, dataBase64: string) =>
+    invoke<AttachResult>('attach_clipboard', { id, dataBase64 }),
+  pickAndAttach: (id: string) => invoke<AttachResult | null>('pick_and_attach', { id }),
+  deleteAttachment: (id: string, file: string) =>
+    invoke<AttachResult>('delete_attachment', { id, file }),
+  reorderAttachments: (id: string, order: string[]) =>
+    invoke<AttachResult>('reorder_attachments', { id, order }),
+
+  // 版本与维护
+  snapshotEntry: (id: string) => invoke<VersionMeta | null>('snapshot_entry', { id }),
+  listVersions: (id: string) => invoke<VersionMeta[]>('list_versions', { id }),
+  readVersion: (versionId: number) => invoke<string>('read_version', { versionId }),
+  restoreVersion: (versionId: number) => invoke<Entry>('restore_version', { versionId }),
+  pinVersion: (versionId: number, pinned: boolean) =>
+    invoke<void>('pin_version', { versionId, pinned }),
+  entryStats: (id: string) => invoke<EntryStats>('entry_stats', { id }),
+  archiveNow: () => invoke<string | null>('archive_now'),
+  rebuildIndex: () => invoke<number>('rebuild_index'),
+  purgeTrash: (days?: number) => invoke<number>('purge_trash', { days }),
+  revealAssets: (id: string) => invoke<void>('reveal_assets', { id }),
+  entryMtime: (id: string) => invoke<number>('entry_mtime', { id }),
+}
+
+/** 附件绝对路径 → 可在 <img>/<video> 里用的 asset: URL */
+export function assetUrl(dir: string, file: string): string {
+  return convertFileSrc(`${dir}/${file}`)
+}
+
+export function fileUrl(path: string): string {
+  return convertFileSrc(path)
+}

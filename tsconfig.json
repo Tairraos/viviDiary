@@ -13,6 +13,7 @@
     "resolveJsonModule": true,
     "allowJs": true,
     "checkJs": false,
+    "allowImportingTsExtensions": true,
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "svelte.config.js"]

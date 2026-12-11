@@ -1,0 +1,53 @@
+/* Milkdown Crepe 主题适配。只在必要的调色板与排版上用 !important，
+   因为 frame.css 把变量定义在 `.milkdown` 自身，父级继承压不过它。 */
+
+.milkdown {
+  --crepe-color-background: var(--panel) !important;
+  --crepe-color-on-background: var(--fg) !important;
+  --crepe-color-surface: var(--bg) !important;
+  --crepe-color-surface-low: var(--bg) !important;
+  --crepe-color-on-surface: var(--fg) !important;
+  --crepe-color-on-surface-variant: var(--muted) !important;
+  --crepe-color-outline: var(--border) !important;
+  --crepe-color-primary: var(--accent) !important;
+  --crepe-color-secondary: var(--border) !important;
+  --crepe-color-on-secondary: var(--fg) !important;
+  --crepe-color-inverse: var(--fg) !important;
+  --crepe-color-on-inverse: var(--bg) !important;
+  --crepe-color-inline-code: var(--danger) !important;
+  --crepe-color-error: var(--danger) !important;
+  --crepe-color-hover: var(--hover) !important;
+  --crepe-color-selected: var(--active) !important;
+  --crepe-color-inline-area: var(--border) !important;
+
+  --crepe-base-font-size: var(--font-size-base) !important;
+  --crepe-font-default: var(--font-body) !important;
+  --crepe-font-title: var(--font-body) !important;
+  --crepe-font-code: var(--font-code) !important;
+}
+
+.milkdown .ProseMirror {
+  padding: 8px 0 72px;
+  line-height: var(--line-height);
+  caret-color: var(--accent);
+}
+
+.milkdown .ProseMirror:focus {
+  outline: none;
+}
+
+/* 正文里不该出现图片，但万一有（旧文件），至少别撑破布局 */
+.milkdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.milkdown .milkdown-code-block {
+  border-radius: 8px;
+}
+
+/* 顶部工具条在窗口较窄时允许换行，避免按钮被裁掉 */
+.milkdown .milkdown-toolbar {
+  flex-wrap: wrap;
+  max-width: min(92vw, 640px);
+}

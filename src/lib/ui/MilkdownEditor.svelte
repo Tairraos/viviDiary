@@ -1,0 +1,104 @@
+<script lang="ts">
+  import { Crepe } from '@milkdown/crepe'
+  import '@milkdown/crepe/theme/common/style.css'
+  import '@milkdown/crepe/theme/frame.css'
+  import { untrack } from 'svelte'
+  import './milkdown-theme.css'
+
+  interface Props {
+    /** 重建键：换日记、切换模式、恢复版本时变化 */
+    key: string
+    value: string
+    onchange: (markdown: string) => void
+  }
+
+  let { key, value, onchange }: Props = $props()
+
+  let host: HTMLDivElement
+  let crepe: Crepe | null = null
+  let failed = $state('')
+  /** 程序化写入时不回传，避免把外部更新误判成用户编辑 */
+  let silent = false
+
+  $effect(() => {
+    const mountKey = key
+    const initial = untrack(() => value)
+    void mountKey
+
+    let disposed = false
+    void (async () => {
+      try {
+        const instance = new Crepe({
+          root: host,
+          defaultValue: initial,
+          // 正文禁止插图：关掉图片块，粘贴图片改由外层拦截转附件
+          features: { [Crepe.Feature.ImageBlock]: false },
+        })
+        instance.on((listener) => {
+          listener.markdownUpdated((_ctx, markdown, prev) => {
+            if (silent || markdown === prev) return
+            onchange(markdown)
+          })
+        })
+        await instance.create()
+        if (disposed) {
+          await instance.destroy()
+          return
+        }
+        crepe = instance
+      } catch (e) {
+        failed = e instanceof Error ? e.message : String(e)
+      }
+    })()
+
+    return () => {
+      disposed = true
+      if (crepe) {
+        void crepe.destroy()
+        crepe = null
+      }
+      // 这个 div 的子节点完全归 Crepe 所有，Svelte 不参与管理；
+      // 重建时清空可避免 destroy 不彻底导致两份编辑器叠在一起。
+      // eslint-disable-next-line svelte/no-dom-manipulating
+      host?.replaceChildren()
+    }
+  })
+
+  /** 供父组件在外部内容变化时同步（例如恢复版本） */
+  export function setMarkdown(md: string) {
+    if (!crepe) return
+    silent = true
+    crepe.setMarkdown(md)
+    silent = false
+  }
+</script>
+
+<div class="wrap">
+  {#if failed}
+    <p class="err">编辑器加载失败：{failed}</p>
+  {/if}
+  <div bind:this={host} class="host"></div>
+</div>
+
+<style>
+  .wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .host {
+    flex: 1;
+  }
+
+  .err {
+    margin: 12px 0;
+    padding: 8px 12px;
+    border: 1px solid var(--danger);
+    border-radius: 6px;
+    color: var(--danger);
+    font-size: 12px;
+  }
+</style>
