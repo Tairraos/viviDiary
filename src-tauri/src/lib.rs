@@ -2,6 +2,7 @@
 
 pub mod attachment;
 pub mod commands_entry;
+pub mod commands_entry_date;
 pub mod commands_history;
 pub mod commands_maint;
 pub mod commands_media;
@@ -17,6 +18,7 @@ pub mod index;
 pub mod pending;
 pub mod settings;
 pub mod state;
+pub mod text;
 pub mod versions;
 
 use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
@@ -134,6 +136,7 @@ pub fn run() {
             commands_entry::list_entries,
             commands_entry::load_entry,
             commands_entry::create_entry,
+            commands_entry_date::change_entry_date,
             commands_entry::save_entry,
             commands_entry::delete_entry,
             commands_entry::search_entries,

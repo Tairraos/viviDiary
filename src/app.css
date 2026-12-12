@@ -13,6 +13,10 @@
   --accent: #0d0d0d;
   --on-accent: #ffffff;
   --accent-soft: rgba(13, 13, 13, 0.06);
+  /* 主操作按钮（新写日记）：同色系浅填充 + 深字，纯黑底在浅色界面里太重 */
+  --action-bg: rgba(13, 13, 13, 0.075);
+  --action-bg-hover: rgba(13, 13, 13, 0.135);
+  --action-fg: #0d0d0d;
   --danger: #c2402f;
   --ok: #2f7a4a;
   --hover: rgba(13, 13, 13, 0.055);
@@ -43,6 +47,10 @@
   --accent: #ededed;
   --on-accent: #101010;
   --accent-soft: rgba(237, 237, 237, 0.1);
+  /* 深色主题同理：不铺满亮色块，只提亮一档 */
+  --action-bg: rgba(255, 255, 255, 0.11);
+  --action-bg-hover: rgba(255, 255, 255, 0.18);
+  --action-fg: #ededed;
   --danger: #e0736a;
   --ok: #6fae87;
   --hover: rgba(255, 255, 255, 0.06);

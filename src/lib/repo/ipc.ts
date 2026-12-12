@@ -29,6 +29,8 @@ export const api = {
   listEntries: () => invoke<EntryList>('list_entries'),
   loadEntry: (id: string) => invoke<LoadedEntry>('load_entry', { id }),
   createEntry: (date: string) => invoke<Entry>('create_entry', { date }),
+  /** 改日记日期：后端会把文件、附件、云端历史、索引与版本一起搬走 */
+  changeEntryDate: (id: string, date: string) => invoke<Entry>('change_entry_date', { id, date }),
   saveEntry: (input: { id: string; title: string; body: string }) =>
     invoke<SaveOutcome>('save_entry', { input }),
   deleteEntry: (id: string) => invoke<void>('delete_entry', { id }),

@@ -1,6 +1,4 @@
 <script lang="ts">
-  import banner from '../../assets/banner@2x.png'
-  import { APP_VERSION_LABEL } from '../config/version.ts'
   import { search } from '../runtime/search.svelte.ts'
   import { settings } from '../runtime/settings.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
@@ -8,6 +6,7 @@
   import { hitsToMetas } from '../types/date'
   import CalendarView from './CalendarView.svelte'
   import Icon from './Icon.svelte'
+  import SidebarHead from './SidebarHead.svelte'
   import TreeView from './TreeView.svelte'
 
   const modes: { key: ViewMode; label: string; icon: string; title: string }[] = [
@@ -20,15 +19,28 @@
   const hitMap = $derived(new Map<string, SearchHit>(search.results.map((h) => [h.id, h])))
   const searchMetas = $derived(hitsToMetas(search.results))
 
+  /** 日历上要打圈的那天：正在看的日记，或者刚点开的空白日 */
+  const markedDate = $derived(
+    workspace.missingDate ??
+      workspace.entries.find((e) => e.id === workspace.activeId)?.date ??
+      null,
+  )
+
+  /**
+   * 点日历格子。
+   *
+   * 有日记的那天打开第一篇；没有的那天只是「看空」，绝不顺手新建——
+   * 新建的唯一入口是左下角那个按钮，免得翻日历时悄悄多出一堆空日记。
+   */
   async function pickDate(date: string, count: number) {
-    if (count > 0) {
-      const first = workspace.entries
-        .filter((e) => e.date === date)
-        .sort((a, b) => a.id.localeCompare(b.id))[0]
-      if (first) await workspace.open(first.id)
+    if (count === 0) {
+      await workspace.showMissing(date)
       return
     }
-    await workspace.createOn(date)
+    const first = workspace.entries
+      .filter((e) => e.date === date)
+      .sort((a, b) => a.id.localeCompare(b.id))[0]
+    if (first) await workspace.open(first.id)
   }
 
   async function openById(date: string) {
@@ -43,36 +55,7 @@
 </script>
 
 <aside>
-  <!--
-    窗口顶部 40px 是拖动区（macOS 用 Overlay 标题栏，红绿灯浮在左侧留白上）。
-    deep：整条 40px 里点空白、点 logo 都能拖；里面的按钮本身是可点元素，
-    drag.js 会先命中它们并放弃拖动，所以两个图标按钮照常可点。
-  -->
-  <div class="topbar" data-tauri-drag-region="deep">
-    <button
-      class="icon"
-      title={settings.isDark ? '切换到浅色' : '切换到深色'}
-      aria-label="切换配色"
-      onclick={() => settings.toggleTheme()}
-    >
-      <Icon name={settings.isDark ? 'sun' : 'moon'} size={16} />
-    </button>
-    <button class="icon" title="设置" aria-label="设置" onclick={() => (settings.panelOpen = true)}>
-      <Icon name="settings" size={16} />
-    </button>
-  </div>
-
-  <div class="brand" data-tauri-drag-region="deep">
-    <img
-      class="banner"
-      src={banner}
-      alt="viviDiary"
-      width="200"
-      draggable="false"
-      data-tauri-drag-region
-    />
-    <span class="ver" title="当前版本">{APP_VERSION_LABEL}</span>
-  </div>
+  <SidebarHead />
 
   <div class="modes">
     {#each modes as m (m.key)}
@@ -99,7 +82,7 @@
     {#if !settings.hasRoot}
       <p class="hint">尚未选择根目录</p>
     {:else if mode === 'calendar'}
-      <CalendarView entries={workspace.entries} activeId={workspace.activeId} onselect={pickDate} />
+      <CalendarView entries={workspace.entries} activeDate={markedDate} onselect={pickDate} />
     {:else if mode === 'search'}
       {#if !search.query.trim()}
         <p class="hint">输入关键词，命中的日记会以日期树呈现</p>
@@ -121,11 +104,22 @@
   </div>
 
   <footer>
-    <button class="new" onclick={() => workspace.createOn(new Date().toISOString().slice(0, 10))}>
+    <button class="new" title="新写一篇日记 (Cmd+N)" onclick={() => workspace.newEntry()}>
       <Icon name="plus" size={14} />
-      <span>今天</span>
+      <span>新写日记</span>
     </button>
-    <span class="stat">{workspace.entries.length} 篇</span>
+    <!-- 主题与设置放在左下角：右上角那块要留给拖动窗口 -->
+    <button
+      class="icon"
+      title={settings.isDark ? '切换到浅色' : '切换到深色'}
+      aria-label="切换配色"
+      onclick={() => settings.toggleTheme()}
+    >
+      <Icon name={settings.isDark ? 'sun' : 'moon'} size={15} />
+    </button>
+    <button class="icon" title="设置" aria-label="设置" onclick={() => (settings.panelOpen = true)}>
+      <Icon name="settings" size={15} />
+    </button>
   </footer>
 </aside>
 
@@ -140,21 +134,12 @@
     border-right: 1px solid var(--border);
   }
 
-  .topbar {
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 2px;
-    /* 左侧让给 macOS 红绿灯 */
-    padding: 0 8px 0 78px;
-  }
-
   .icon {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    flex: none;
+    width: 26px;
+    height: 26px;
     border-radius: 6px;
     color: var(--muted);
   }
@@ -162,35 +147,6 @@
   .icon:hover {
     background: var(--hover);
     color: var(--fg);
-  }
-
-  .brand {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 0 12px 12px;
-  }
-
-  .banner {
-    display: block;
-    flex: 0 1 auto;
-    width: 200px;
-    max-width: 100%;
-    height: auto;
-    user-select: none;
-    -webkit-user-drag: none;
-  }
-
-  /* 版本号贴在 banner 行的右上角：小、灰、不可选中，拖动窗口时不会被选中 */
-  .ver {
-    flex: none;
-    margin-top: 2px;
-    font-family: var(--font-code);
-    font-size: 9.5px;
-    color: var(--faint);
-    letter-spacing: 0.02em;
-    user-select: none;
-    cursor: default;
   }
 
   .modes {
@@ -255,25 +211,35 @@
   footer {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: 8px 10px;
     border-top: 1px solid var(--border-soft);
   }
 
+  /*
+    主按钮走「同色系浅填充」而不是纯 accent：浅色主题里一块近黑底在这样轻的界面里太重，
+    深色主题里反过来会太亮。两个主题各自给一组 --action-*，按钮只管用。
+  */
   .new {
+    flex: 1;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
-    padding: 4px 10px;
+    padding: 5px 10px;
     border-radius: 6px;
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--action-bg);
+    color: var(--action-fg);
     font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
   }
 
-  .stat {
-    margin-left: auto;
-    color: var(--faint);
-    font-size: 10.5px;
+  .new:hover {
+    background: var(--action-bg-hover);
+  }
+
+  .new:active {
+    transform: translateY(0.5px);
   }
 </style>

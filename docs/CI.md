@@ -64,6 +64,15 @@
 | 2026-12-12 | 删除「误删二次确认」：去掉 `SaveInput.allow_shrink`、`AppError::ShrinkBlocked`、`SHRINK_RATIO` 与确认弹窗 | 用户明确要求删就删；误删由分钟级快照 + 云端周版本兜底 |
 | 2026-12-12 | 正文字体搬到 `--content-font` / `--content-code`，界面字体固定为 `app.css` 的系统栈 | 用户要求「换字体只影响日记正文」，界面不该跟着变形 |
 | 2026-12-12 | banner 右上角显示版本号，构建期由 `vite define` 从 `package.json` 注入 `__APP_VERSION__` | 版本号要能一眼看到；不允许再维护第四份版本号，单一来源仍是 `package.json` |
+| 2026-12-12 | 侧栏的配色 / 设置图标移到左下角，与新按钮「新写日记」同一行；顶部 40px 只留拖动区与篇数 | 右上角那一带要用来拖窗口；可点图标放那儿既挤又容易误触 |
+| 2026-12-12 | 主按钮新增 `--action-bg` / `--action-bg-hover` / `--action-fg`，不再铺满 `--accent` | 浅色主题里近黑底在轻量界面里太重（用户反馈「今天按钮底色太深」），深色主题里反过来太亮 |
+| 2026-12-12 | 日历点空白日期不再新建，改为「这天没有日记」；新建只剩「新写日记」/`Cmd+N` 一个入口 | 翻日历时手一滑就多出一堆空日记；而且空日记自己不会消失 |
+| 2026-12-12 | 新增 `commands_entry_date.rs`（`change_entry_date`）与 `Index::relabel_versions`：改日期同时搬文件、附件目录、`_history` 周目录、索引行、版本行 | 日期是 id 的一部分，五处必须一起搬，漏一处就是「日记在、附件没了」 |
+| 2026-12-12 | 新增 `runtime/entry-ops.ts`：新写 / 改日期 / 空白日的规则集中在一处；草稿（无 id）永不落盘，`#touch` 也不排定时器 | 「日期未知不允许保存」不靠标志位拦截，靠「没有 id 就没有文件」这个事实 |
+| 2026-12-12 | 格式栏最右边加日期框（原生 `input[type=date]`），空值即草稿，用 `--danger` 着色 | 日期要能随手改；空着就是最直白的「这篇还不会保存」 |
+| 2026-12-12 | `flush()` 成功后 `#watch.reset(id)`，把外部改动检测的基准点挪到新 mtime；`entry-ops.test.ts` 补 10 例 | 自己写盘后 mtime 变了，25 秒后会被当成 iCloud 改动，白弹一次「已重新载入」 |
+| 2026-12-12 | `plain_text` 从 `index.rs` 拆到 `src-tauri/src/text.rs` | 加完 `relabel_versions` 后 `index.rs` 超 300 行；按域拆分而不是抬阈值 |
+| 2026-12-12 | `Sidebar` 的 banner / 版本号 / 篇数拆到 `SidebarHead.svelte` | 同上：R3 是硬线，超了就拆 |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

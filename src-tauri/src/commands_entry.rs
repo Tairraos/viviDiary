@@ -39,7 +39,7 @@ pub struct SaveOutcome {
     pub versions: usize,
 }
 
-fn stat_of(path: &Path) -> Result<(i64, u64)> {
+pub(crate) fn stat_of(path: &Path) -> Result<(i64, u64)> {
     let meta = std::fs::metadata(path).map_err(|e| AppError::io("读取文件元信息失败", e))?;
     let mtime = meta
         .modified()
@@ -50,7 +50,7 @@ fn stat_of(path: &Path) -> Result<(i64, u64)> {
     Ok((mtime, meta.len()))
 }
 
-fn read_entry(path: &Path) -> Result<Entry> {
+pub(crate) fn read_entry(path: &Path) -> Result<Entry> {
     let text = std::fs::read_to_string(path).map_err(|e| AppError::io("读取日记失败", e))?;
     entry::parse(&text)
 }
@@ -181,22 +181,7 @@ pub async fn create_entry(state: State<'_, AppState>, date: String) -> Result<En
     let dir = entry::entries_dir(&root).join(entry::year_of(&date));
     fsutil::ensure_dir(&dir)?;
 
-    let mut seq = 1u32;
-    if dir.is_dir() {
-        for e in std::fs::read_dir(&dir).map_err(|e| AppError::io("读取目录失败", e))? {
-            let name = e.map_err(|e| AppError::io("读取目录项失败", e))?.file_name();
-            let name = name.to_string_lossy().to_string();
-            if let Some(stem) = name.strip_suffix(".md") {
-                if let Ok((d, n)) = entry::parse_id(stem) {
-                    if d == date {
-                        seq = seq.max(n + 1);
-                    }
-                }
-            }
-        }
-    }
-
-    let id = entry::make_id(&date, seq)?;
+    let id = entry::make_id(&date, entry::next_seq(&root, &date)?)?;
     let now = entry::now_iso();
     let entry = Entry {
         id: id.clone(),

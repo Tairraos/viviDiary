@@ -146,6 +146,15 @@ impl Index {
         Ok(())
     }
 
+    /// 日记换日期会换 id，版本记录跟着迁过去——否则历史面板会显示「没有历史」。
+    pub fn relabel_versions(&self, from: &str, to: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE versions SET entry_id = ?2 WHERE entry_id = ?1",
+            params![from, to],
+        )?;
+        Ok(())
+    }
+
     pub fn clear(&mut self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM entries; DELETE FROM entries_fts;")?;
@@ -254,39 +263,8 @@ impl Index {
     }
 }
 
-/// 索引正文前把 Markdown 标记剥掉，避免 `**` / `[]()` 干扰片段可读性。
-pub fn plain_text(body: &str) -> String {
-    let mut out = String::with_capacity(body.len());
-    let mut chars = body.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '#' | '*' | '_' | '`' | '>' | '~' => {}
-            '[' => {
-                // [text](url) 只留 text
-                let mut text = String::new();
-                while let Some(&n) = chars.peek() {
-                    if n == ']' {
-                        let _ = chars.next();
-                        break;
-                    }
-                    text.push(n);
-                    let _ = chars.next();
-                }
-                out.push_str(&text);
-                if chars.peek() == Some(&'(') {
-                    let _ = chars.next();
-                    for n in chars.by_ref() {
-                        if n == ')' {
-                            break;
-                        }
-                    }
-                }
-            }
-            _ => out.push(c),
-        }
-    }
-    out
-}
+pub use crate::text::plain_text;
+
 #[cfg(test)]
 #[path = "index_tests.rs"]
 mod tests;

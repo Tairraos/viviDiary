@@ -24,7 +24,7 @@
       <span class="more">还有 {rest} 篇</span>
     {/if}
   {:else}
-    <span class="more">这天还没有日记，点击新建</span>
+    <span class="more">这天还没有日记</span>
   {/if}
 </div>
 

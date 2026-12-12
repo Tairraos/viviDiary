@@ -7,7 +7,6 @@
   import { settings } from '../runtime/settings.svelte.ts'
   import { revealWindow } from '../runtime/window.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
-  import { todayISO } from '../types/date.ts'
   import Editor from './Editor.svelte'
   import PendingDialog from './PendingDialog.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
@@ -87,8 +86,8 @@
     lastAction = action
     lastAt = now
 
-    if (action === 'new_entry') void workspace.createOn(todayISO())
-    else if (action === 'save') void workspace.flush()
+    if (action === 'new_entry') void workspace.newEntry()
+    else if (action === 'save') workspace.saveNow()
     else if (action === 'search') void switchToSearch()
     else if (action === 'settings') settings.panelOpen = true
     else if (action === 'download_all') void pending.download()

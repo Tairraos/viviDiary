@@ -51,9 +51,9 @@ pnpm clean:all      # 全量清理（会触发重新编译）
 | `src/lib/config/` | 常量与默认值（8 个时序参数、字体栈） |
 | `src/lib/repo/` | `ipc.ts`：唯一的 `invoke` 调用点 |
 | `src/lib/service/` | 无状态用例：entries / media / versions |
-| `src/lib/runtime/` | runes 单例 store + 时序（自动保存、版本触发、外部改动轮询、文件拖放） |
+| `src/lib/runtime/` | runes 单例 store + 时序（自动保存、版本触发、外部改动轮询、文件拖放）；`entry-ops.ts` 管「哪一天」的规则 |
 | `src/lib/ui/` | Svelte 组件：侧栏三视图、Milkdown 编辑器、附件栏、弹层 |
-| `src-tauri/src/` | Rust：`fs` `entry` `image` `attachment` `index` `versions` `settings` `state` + 四组命令 |
+| `src-tauri/src/` | Rust：`fs` `entry` `text` `image` `attachment` `index` `versions` `settings` `state` `fonts` + 按域拆分的命令模块 |
 | `scripts/` | 门禁与发布脚本 |
 | `docs/` | 记录系统（需求、设计、计划、CI 决定） |
 

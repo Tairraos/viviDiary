@@ -99,6 +99,28 @@ pub fn entries_dir(root: &Path) -> PathBuf {
     root.join("entries")
 }
 
+/// 该日期下一个可用序号：扫同一年的目录，取同日期里最大的 seq + 1。
+/// 新建与「改日期」都用它，规则只留一份。
+pub fn next_seq(root: &Path, date: &str) -> Result<u32> {
+    let dir = entries_dir(root).join(year_of(date));
+    let mut seq = 1u32;
+    if !dir.is_dir() {
+        return Ok(seq);
+    }
+    for e in std::fs::read_dir(&dir).map_err(|e| AppError::io("读取目录失败", e))? {
+        let name = e.map_err(|e| AppError::io("读取目录项失败", e))?.file_name();
+        let name = name.to_string_lossy().to_string();
+        if let Some(stem) = name.strip_suffix(".md") {
+            if let Ok((d, n)) = parse_id(stem) {
+                if d == date {
+                    seq = seq.max(n + 1);
+                }
+            }
+        }
+    }
+    Ok(seq)
+}
+
 pub fn entry_path(root: &Path, id: &str) -> Result<PathBuf> {
     let (date, _) = parse_id(id)?;
     Ok(entries_dir(root)

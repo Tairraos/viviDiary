@@ -15,6 +15,11 @@ export async function createOn(date: string): Promise<Entry> {
   return api.createEntry(date)
 }
 
+/** 改日期会换 id：文件、附件、云端历史、索引与版本记录由后端一起搬 */
+export async function changeDate(id: string, date: string): Promise<Entry> {
+  return api.changeEntryDate(id, date)
+}
+
 export interface SaveRequest {
   id: string
   title: string

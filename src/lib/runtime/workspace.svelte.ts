@@ -7,13 +7,15 @@ import * as entriesApi from '../service/entries'
 import * as versionsApi from '../service/versions'
 import { toAppError, type Attachment, type Entry, type EntryMeta } from '../types/models'
 import * as attach from './attachments'
+import * as ops from './entry-ops'
 import { createExternalWatcher } from './external-watch'
 import { history } from './history.svelte'
 import { toasts } from './toasts.svelte'
 
 export type EditorMode = 'wysiwyg' | 'source'
 
-class Workspace {
+/** 导出类型供 entry-ops 之类的协作模块使用（实例仍然只有下面那一个） */
+export class Workspace {
   entries = $state<EntryMeta[]>([])
   conflicts = $state<string[]>([])
   skipped = $state(0)
@@ -24,6 +26,12 @@ class Workspace {
   assetsDir = $state('')
   title = $state('')
   body = $state('')
+  /** 未设日期的草稿：只有内存，没有 id 就没有文件，所以一个字都不会落盘 */
+  draft = $state(false)
+  /** 草稿序号：连开两张草稿时用它换编辑器的 key，否则新编辑器里还留着上一张的字 */
+  draftSeq = $state(0)
+  /** 点了没有日记的日历格子时记住那一天，空白页据此提示「这天没有日记」 */
+  missingDate = $state<string | null>(null)
 
   mode = $state<EditorMode>('wysiwyg')
   dirty = $state(false)
@@ -49,29 +57,17 @@ class Workspace {
   })
 
   get editing(): boolean {
-    return this.active !== null
+    return this.active !== null || this.draft
   }
 
   async refresh() {
-    this.loading = true
-    try {
-      const res = await entriesApi.loadEntries()
-      this.entries = res.entries
-      this.conflicts = res.conflicts
-      this.skipped = res.skipped
-      if (res.conflicts.length > 0) {
-        toasts.warn(`发现 ${res.conflicts.length} 个 iCloud 冲突副本，已标记未导入`)
-      }
-    } catch (e) {
-      toasts.error(toAppError(e).message)
-    } finally {
-      this.loading = false
-    }
+    await ops.refresh(this)
   }
 
   async open(id: string) {
     if (this.activeId === id) return
     await this.endSession()
+    ops.dropDraft(this)
     try {
       const loaded = await entriesApi.openEntry(id)
       this.activeId = id
@@ -80,6 +76,8 @@ class Workspace {
       this.title = loaded.entry.title
       this.body = loaded.entry.body
       this.dirty = false
+      this.draft = false
+      this.missingDate = null
       this.lastSaved = loaded.entry.updated
       await this.#watch.reset(id)
       await history.refresh(id)
@@ -88,21 +86,28 @@ class Workspace {
     }
   }
 
+  /** 新写日记：今天没写过就直接写今天；今天已有日记就开一张日期未知的草稿 */
+  async newEntry() {
+    await ops.newEntry(this)
+  }
+
   async createOn(date: string) {
-    await this.endSession()
-    try {
-      const created = await entriesApi.createOn(date)
-      await this.refresh()
-      this.activeId = created.id
-      this.active = created
-      this.title = ''
-      this.body = ''
-      this.dirty = false
-      this.lastSaved = created.updated
-      await history.refresh(created.id)
-    } catch (e) {
-      toasts.error(toAppError(e).message)
-    }
+    await ops.createOn(this, date)
+  }
+
+  /** 改这篇日记的日期（草稿则顺带把日期定下来、落盘） */
+  async setDate(date: string) {
+    await ops.setDate(this, date)
+  }
+
+  /** 点了没有日记的格子：只记住那一天，不新建 */
+  async showMissing(date: string) {
+    await ops.showMissing(this, date)
+  }
+
+  /** 换 id 之后重新校准外部改动检测的基准点 */
+  async watchFrom(id: string) {
+    await this.#watch.reset(id)
   }
 
   setTitle(next: string) {
@@ -119,6 +124,8 @@ class Workspace {
 
   #touch() {
     this.dirty = true
+    // 草稿没有 id 就没有文件：不排自动保存，只把「未保存」亮出来
+    if (!this.activeId) return
     this.#armAutosave()
     this.#armIdle()
     this.#armSnapshot()
@@ -176,12 +183,20 @@ class Workspace {
       this.entries = this.entries.map((m) =>
         m.id === out.entry.id ? { ...m, title: out.entry.title, updated: out.entry.updated } : m,
       )
+      // 自己刚写过盘，把检测基准点挪到新的 mtime，否则 25 秒后会被当成「外部改动」
+      await this.#watch.reset(out.entry.id)
     } catch (e) {
       toasts.error(toAppError(e).message)
       this.dirty = false
     } finally {
       this.saving = false
     }
+  }
+
+  /** Cmd+S：草稿没有日期，存不了，得给个说法，不能装作存过了 */
+  saveNow() {
+    if (this.draft) return void toasts.warn('日期未知，先在格式栏右侧定下日期才能保存')
+    void this.flush()
   }
 
   /** 会话结束：先落盘，再拍版本。切走 / 空闲 / 关窗都走这里 */
@@ -226,6 +241,7 @@ class Workspace {
       this.active = null
       this.title = ''
       this.body = ''
+      this.draft = false
       history.close()
       await this.refresh()
       toasts.ok('已移入回收站，30 天内可恢复')

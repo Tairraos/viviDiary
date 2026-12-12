@@ -19,24 +19,31 @@
   const assets = $derived(entry?.attachments ?? [])
   const chars = $derived(charCount(workspace.body))
   const mode = $derived(workspace.mode)
-  const editorKey = $derived(`${workspace.activeId}:${mode}`)
+  /** 草稿还没有 id，用序号换 key：连开两张草稿时编辑器才会真的重来 */
+  const editorKey = $derived(`${workspace.activeId ?? `draft-${workspace.draftSeq}`}:${mode}`)
 
   const saveState = $derived(
-    workspace.saving
-      ? '保存中…'
-      : workspace.dirty
-        ? '未保存'
-        : workspace.lastSaved
-          ? `已保存 ${formatDateTime(workspace.lastSaved).slice(11)}`
-          : '',
+    workspace.draft
+      ? '日期未知 · 不会保存'
+      : workspace.saving
+        ? '保存中…'
+        : workspace.dirty
+          ? '未保存'
+          : workspace.lastSaved
+            ? `已保存 ${formatDateTime(workspace.lastSaved).slice(11)}`
+            : '',
   )
 
-  /** 粘贴图片转附件，绝不进正文（需求 §5 / 验收 V7） */
+  /** 粘贴图片转附件，绝不进正文（需求 §5 / 验收 V7）；草稿没有目录可放，先提醒设日期 */
   function onpaste(e: ClipboardEvent) {
     const images = imageFilesFrom(e.clipboardData)
     if (images.length === 0) return
     e.preventDefault()
     e.stopPropagation()
+    if (workspace.draft) {
+      toasts.warn('先在格式栏右侧定下日期，才能加附件')
+      return
+    }
     void workspace.attachBlobs(images)
     toasts.ok('图片已转成附件')
   }
@@ -50,10 +57,15 @@
   }
 </script>
 
-{#if !entry}
+{#if !workspace.editing}
   <div class="placeholder">
-    <p>从左侧选一篇日记，或点「＋ 今天」新建。</p>
-    <p class="sub">所有内容都会以纯 Markdown 文件写进你选的目录。</p>
+    {#if workspace.missingDate}
+      <p>{workspace.missingDate} 没有日记</p>
+      <p class="sub">点左下角「新写日记」写一篇，再把格式栏右侧的日期改成这一天。</p>
+    {:else}
+      <p>点左下角「新写日记」开始写。</p>
+      <p class="sub">所有内容都会以纯 Markdown 文件写进你选的目录。</p>
+    {/if}
   </div>
 {:else}
   <div class="pane" role="presentation" {onpaste}>
@@ -66,14 +78,14 @@
       <input
         class="title"
         type="text"
-        placeholder="给今天起个标题…"
+        placeholder={workspace.draft ? '给这篇起个标题…' : '给今天起个标题…'}
         value={workspace.title}
         oninput={(e) => workspace.setTitle(e.currentTarget.value)}
         spellcheck="false"
       />
       <div class="tools">
         <!-- 有历史才出现：没历史时显示一个点不动的图标只会让人以为坏了 -->
-        {#if history.hasAny}
+        {#if history.hasAny && workspace.activeId}
           <button
             class="tbtn"
             onclick={() => workspace.activeId && history.openPanel(workspace.activeId)}
@@ -92,14 +104,17 @@
         >
           <Icon name={mode === 'wysiwyg' ? 'file-code-2' : 'pen-line'} size={15} />
         </button>
-        <button
-          class="tbtn"
-          onclick={() => workspace.deleteCurrent()}
-          title="移入回收站"
-          aria-label="删除日记"
-        >
-          <Icon name="trash-2" size={15} />
-        </button>
+        <!-- 草稿还没落盘，没有可删的东西 -->
+        {#if workspace.activeId}
+          <button
+            class="tbtn"
+            onclick={() => workspace.deleteCurrent()}
+            title="移入回收站"
+            aria-label="删除日记"
+          >
+            <Icon name="trash-2" size={15} />
+          </button>
+        {/if}
       </div>
     </header>
 
@@ -113,20 +128,27 @@
       {/if}
     </div>
 
-    <AttachmentBar
-      attachments={assets}
-      assetsDir={workspace.assetsDir}
-      onopen={(i) => (lightbox = i)}
-      onremove={(file) => workspace.removeAttachment(file)}
-      onreorder={(order) => workspace.reorderAttachments(order)}
-      onpick={() => workspace.attachPick()}
-    />
+    <!-- 草稿还没有 id，也就没有附件目录，先把附件栏收起来 -->
+    {#if !workspace.draft}
+      <AttachmentBar
+        attachments={assets}
+        assetsDir={workspace.assetsDir}
+        onopen={(i) => (lightbox = i)}
+        onremove={(file) => workspace.removeAttachment(file)}
+        onreorder={(order) => workspace.reorderAttachments(order)}
+        onpick={() => workspace.attachPick()}
+      />
+    {/if}
 
     <footer>
       <span>{chars} 字</span>
-      <span class:dirty={workspace.dirty}>{saveState}</span>
-      <span>{assets.length} 个附件</span>
-      <span class="id">{entry.id}</span>
+      <span class:dirty={workspace.dirty && !workspace.draft} class:warn={workspace.draft}>
+        {saveState}
+      </span>
+      {#if !workspace.draft}
+        <span>{assets.length} 个附件</span>
+      {/if}
+      <span class="id">{workspace.activeId ?? '未设日期'}</span>
     </footer>
   </div>
 
@@ -221,6 +243,11 @@
 
   footer .dirty {
     color: var(--accent);
+  }
+
+  /* 日期未知是「这篇还不会保存」，比普通的未保存更要紧 */
+  footer .warn {
+    color: var(--danger);
   }
 
   .id {

@@ -13,11 +13,12 @@
 
   interface Props {
     entries: EntryMeta[]
-    activeId: string | null
+    /** 要打圈的那一天：这几天里唯一需要日历知道的外部状态 */
+    activeDate: string | null
     onselect: (date: string, count: number) => void
   }
 
-  let { entries, activeId, onselect }: Props = $props()
+  let { entries, activeDate, onselect }: Props = $props()
 
   const now = new Date()
   const thisYear = now.getFullYear()
@@ -34,9 +35,6 @@
 
   const counts = $derived(countByDate(entries))
   const months = $derived(Array.from({ length: 12 }, (_, i) => monthGrid(year, i + 1, counts)))
-  const activeDate = $derived(
-    activeId ? (entries.find((e) => e.id === activeId)?.date ?? null) : null,
-  )
   const today = $derived(todayISO())
 
   /** 往上一层找真正在滚动的容器（日历自己不管滚动，滚动条属于侧栏） */
@@ -121,7 +119,7 @@
                 onmouseleave={() => (hovered = null)}
                 onfocus={() => (hovered = cell.date)}
                 onblur={() => (hovered = null)}
-                title={cell.count ? cell.titles.join(' / ') : '新建'}
+                title={cell.count ? cell.titles.join(' / ') : '这天没有日记'}
               >
                 {cell.day}
               </button>

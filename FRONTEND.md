@@ -8,6 +8,7 @@
 |---|---|---|
 | 当前日记、草稿正文、脏标记、保存时序 | `runtime/workspace.svelte.ts` | 只有一处能决定「何时写盘」，散开必然出现竞态 |
 | 条目列表、冲突副本、跳过计数 | 同上 | 与保存同源 |
+| 日期未知的草稿、点中的空白日 | 同上 + `runtime/entry-ops.ts` | 草稿没有 id 就不可能落盘，这条不变量必须和保存逻辑同源 |
 | 设置、字体目录、字号 | `runtime/settings.svelte.ts` | 改动即生效，要能立刻写 CSS 变量 |
 | 搜索词与命中 | `runtime/search.svelte.ts` | 输入防抖与结果生命周期独立于编辑 |
 | 历史（本地快照 + 云端周版本）、面板开关 | `runtime/history.svelte.ts` | 两份来源不同的历史要一起展示；恢复动作只返回 `Entry`，落状态统一在 workspace |
@@ -31,6 +32,7 @@
 ```
 ui/        *.svelte                      组件，只调用 runtime 的 store 方法
 runtime/   *.svelte.ts                   状态与时序（自动保存、版本触发、轮询）
+           *.ts（entry-ops / attachments / external-watch / dragdrop）  同一层里的协作模块
 service/   *.ts                          用例（保存、搜索、附件编排）
 repo/      ipc.ts                        唯一的 invoke 调用点
 config/    constants.ts                  常量与默认值
@@ -92,6 +94,27 @@ types/     models.ts / date.ts           模型与纯函数
 
 同时 `KEYMAP` 里也挂了 `a → select_all`：万一将来菜单项被去掉（或跑在没有原生菜单的环境），键盘路径仍然接得住。
 
+## 5.2 日期是 id 的一部分，所以「改日期」不是改一个字段
+
+id 形如 `2026-12-12-01`，文件在 `entries/<年>/<id>.md`，附件目录 `entries/<年>/<id>.assets`，
+云端周历史 `_history/<年>/<id>/<周>.md`。**改日期 = 换 id**，这五处必须一起搬，漏一处就是
+「日记还在，附件没了」。所以这件事只有一个入口：`entry-ops.setDate()` → `change_entry_date`。
+
+**草稿是反过来用的同一个事实**：没有日期就没有 id，没有 id 就没有文件。于是「日期未知的日记
+不允许保存」不需要任何额外的标志位去拦——`flush` / `snapshotNow` / `endSession` / `flushNow`
+的第一句都是 `if (!this.activeId) return`。`#touch()` 对草稿只把 `dirty` 亮起来，不排任何定时器。
+
+| 动作 | 走哪条路 |
+|---|---|
+| `新写日记` / `Cmd+N`，今天还没写过 | `entry-ops.newEntry` → `createOn(今天)` |
+| 同上，今天已经有日记 | `entry-ops.newEntry` → `newDraft()`：`draft = true`、`activeId = null`、`draftSeq += 1` |
+| 草稿定下日期 | `entry-ops.materialize`：`createOn` + 把内存里的标题正文写进去 |
+| 已有日记改日期 | `flush()` → `changeDate(id, date)` → 换 id、`watchFrom(newId)`、重读历史 |
+| 点没有日记的日历格子 | `entry-ops.showMissing`：只记下 `missingDate`，什么都不建 |
+
+`draftSeq` 是给编辑器 key 用的：连开两张草稿时 `activeId` 都是 `null`，不换 key 的话第二张
+草稿里会留着第一张的字。
+
 ## 6. 时序规则
 
 | 动作 | 时机 | 实现位置 |
@@ -100,7 +123,8 @@ types/     models.ts / date.ts           模型与纯函数
 | 强制落盘 | 切日记 / 失焦 / `Cmd+S` | `workspace.flushNow` / `endSession` |
 | 版本快照 | 编辑中每 2 分钟（`setInterval`，连续打字不漏） | `workspace.#armSnapshot` |
 | 版本快照 | 会话结束（空闲 5 分钟 / 切走 / 失焦） | `workspace.endSession` |
-| 外部改动检查 | 每 25 秒查一次 mtime | `runtime/external-watch.ts` |
+| 外部改动检查 | 每 25 秒查一次 mtime | `runtime/external-watch.ts`（自己落盘后要 `watchFrom` 挪基准点，否则下一次检查会把自己的写入当成外部改动） |
+| 草稿 | 不排任何定时器 | `workspace.#touch` 里 `if (!this.activeId) return` |
 | 未下载复查 | 下载后每 4 秒扫一次，最多 20 轮 | `pending.#watchDownloads` |
 | 搜索 | 输入防抖 180ms | `search.setQuery` |
 | 菜单动作 | 原生菜单 → 事件 → `act()`，同动作 300ms 去重 | `runtime/menu.ts` / `App.svelte` |

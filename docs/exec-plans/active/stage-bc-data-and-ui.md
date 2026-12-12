@@ -23,13 +23,13 @@
 - [x] `settings.rs`：`settings.json`、越界夹取、字体导入
 - [x] `state.rs`：根目录、索引连接、asset 协议运行时授权
 - [x] `error.rs`：`{kind, message, removed?, total?}` 序列化
-- [x] 四组命令：settings / entry / media / maint，共 27 个
+- [x] 七组命令：settings / entry / entry_date / media / maint / history / pending
 - [x] 单测 29 项，覆盖 V1、V2、V3、V4、V6（原子写）、V7
 
 ### 前端（阶段 B）
 
 - [x] 分层：`types / config / repo / service / runtime / ui`
-- [x] 日历视图（年历 12 个月、热度 4 档、hover 标题、点空白即新建）
+- [x] 日历视图（年历 12 个月、热度 4 档、hover 标题；0.1.12 起点空白不再新建，只显示「这天没有日记」）
 - [x] 日期树（年 → 月 → 日记，同月同层，可折叠）
 - [x] 搜索视图（结果仍为日期树，标题命中圆点 + 正文片段高亮）
 - [x] 编辑器：Milkdown Crepe 所见即所得 + 源码模式，共享同一份 Markdown
@@ -40,7 +40,8 @@
 - [x] 字体与字号设置（12–24、导入字体注册 `@font-face`）
 - [x] 设置面板 + 维护动作（重建索引 / 归档 / 清理回收站）
 - [x] 版本面板（列表、恢复、标记永久）
-- [x] 快捷键：`Cmd+S` / `Cmd+F` / `Cmd+N` / `Cmd+E` / `Cmd+,`
+- [x] 快捷键：`Cmd+S` / `Cmd+F` / `Cmd+N` / `Cmd+E` / `Cmd+,` / `Cmd+A`
+- [x] 新建日记唯一入口「新写日记」+ 日期未知的草稿（0.1.12）：草稿无 id 即无文件，定下日期才落盘
 
 ### 文档（阶段 B/C 常驻）
 
