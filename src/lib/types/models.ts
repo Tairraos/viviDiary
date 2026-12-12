@@ -83,7 +83,8 @@ export interface Settings {
   root_dir: string | null
   body_font: string
   code_font: string
-  base_size: number
+  /** 字号级别 1–5，第 3 级 = 16px */
+  font_level: number
   sidebar_width: number
   last_entry_id: string | null
   view_mode: ViewMode

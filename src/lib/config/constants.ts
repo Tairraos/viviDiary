@@ -15,15 +15,30 @@ export const SEARCH_DEBOUNCE_MS = 180
 /** 误改拦截阈值：删除超过原文这个比例需二次确认（需求 §9） */
 export const SHRINK_RATIO = 0.3
 
-export const MIN_BASE_SIZE = 12
-export const MAX_BASE_SIZE = 24
+/** 字号共 5 级，第 3 级是默认值（16px，与设计稿一致）。缩放只动 --font-size-base，
+    标题、代码、引用都按 em 跟着走，所以「所有字体一起变大」是免费的。 */
+export const FONT_SIZES = [13, 14, 16, 18, 20]
+export const MIN_FONT_LEVEL = 1
+export const MAX_FONT_LEVEL = 5
+export const DEFAULT_FONT_LEVEL = 3
 export const LINE_HEIGHT = 1.65
+
+/** 越界的级别一律夹回 1–5，防止手改 settings.json 把界面撑坏 */
+export function clampFontLevel(level: number): number {
+  if (!Number.isFinite(level)) return DEFAULT_FONT_LEVEL
+  return Math.min(MAX_FONT_LEVEL, Math.max(MIN_FONT_LEVEL, Math.round(level)))
+}
+
+/** 级别换算成正文 px；1→13、2→14、3→16、4→18、5→20 */
+export function sizeOfLevel(level: number): number {
+  return FONT_SIZES[clampFontLevel(level) - 1]
+}
 
 export const DEFAULT_SETTINGS: Settings = {
   root_dir: null,
   body_font: 'PingFang SC',
   code_font: 'SF Mono',
-  base_size: 16,
+  font_level: DEFAULT_FONT_LEVEL,
   sidebar_width: 300,
   last_entry_id: null,
   view_mode: 'tree',

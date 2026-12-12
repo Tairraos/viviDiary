@@ -57,6 +57,9 @@
 | 2026-12-11 | 构建时清理 `src-tauri/icons/` 里的 android / ios / StoreLogo 等无用产物，`icon.png` 归一到 512 | `tauri icon` 会顺带生成一堆本项目用不到的平台图标，留着只是噪音 |
 | 2026-12-11 | capabilities 补 `core:window:allow-show` / `allow-set-focus` / `allow-start-dragging`；`setup` 最前面加 3 秒兜底 `show()`；前端启动加载加 4 秒超时 | 0.1.6 出现「进程在跑但没有窗口」：window 插件默认权限不含 `allow-show`，`show()` 被 ACL 拒绝，而兜底线程当时排在 `AppState::new` 之后，遇到系统授权阻塞就先卡住了 |
 | 2026-12-11 | `release.mjs` 升版本改为**只相对已提交版本升一级**（用 `git show HEAD:package.json` 比对） | 同一轮里脚本被跑两次时，第二轮会把版本号再往上跳一级（0.1.4 → 0.1.6），release/ 里还多出一个从未提交过的产物。据此把「重复执行」变成「同版本重建」 |
+| 2026-12-12 | 新增 `src-tauri/src/fonts.rs`：CoreText 枚举字体族 + 字形探针筛中文，`OnceLock` 缓存；`list_fonts` 由硬编码 10 种改为返回真实清单（枚举为空时才用兜底表） | 「下拉框要列出系统里所有中文字体」用不了目录扫描：PingFang 在 `AssetsV2` 资产目录、宋体在 `Supplemental`，位置随系统版本变；CoreText 是唯一权威清单 |
+| 2026-12-12 | `Settings.base_size`（12–24px）改为 `font_level`（1–5 级，第 3 级 = 16px）；前端 `FONT_SIZES` + `clampFontLevel()` 同步 | 需求改成 5 级；旧 `settings.json` 里的 `base_size` 读到时忽略即可，有单测锁住不 panic |
+| 2026-12-12 | 前端单测补 `src/lib/config/constants.test.ts`（4 例），记录字号级别 → px 的换算 | 级别换算错位会让全站字号一起歪，肉眼不易发现 |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

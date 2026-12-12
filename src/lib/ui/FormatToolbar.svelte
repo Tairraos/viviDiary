@@ -1,5 +1,6 @@
 <script lang="ts">
   import { applyFormat, probeFormat, type FormatAction } from '../runtime/format.ts'
+  import { settings } from '../runtime/settings.svelte.ts'
   import Icon from './Icon.svelte'
 
   interface Item {
@@ -70,6 +71,39 @@
       </button>
     {/each}
   {/each}
+
+  <span class="sep"></span>
+  <button
+    class="btn"
+    title="字体缩小"
+    aria-label="字体缩小"
+    disabled={!settings.canShrink}
+    {onmousedown}
+    onclick={() => settings.shrinkFont()}
+  >
+    <Icon name="font-smaller" size={15} />
+  </button>
+  <button
+    class="btn"
+    title="字体放大"
+    aria-label="字体放大"
+    disabled={!settings.canEnlarge}
+    {onmousedown}
+    onclick={() => settings.enlargeFont()}
+  >
+    <Icon name="font-larger" size={15} />
+  </button>
+
+  <select
+    class="font"
+    aria-label="正文字体"
+    value={settings.value.body_font}
+    onchange={(e) => settings.setBodyFont(e.currentTarget.value)}
+  >
+    {#each settings.allFonts as font (font)}
+      <option value={font}>{font}</option>
+    {/each}
+  </select>
 </div>
 
 <style>
@@ -105,5 +139,26 @@
     height: 14px;
     margin: 0 5px;
     background: var(--border);
+  }
+
+  /* 字体下拉框靠右：左边全是「怎么排」，右边是「用多大、用哪个字体」 */
+  .font {
+    margin-left: auto;
+    max-width: 148px;
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(--border-soft);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-family: var(--font-body);
+    cursor: pointer;
+    text-overflow: ellipsis;
+  }
+
+  .font:hover {
+    border-color: var(--border);
+    color: var(--fg);
   }
 </style>

@@ -1,7 +1,16 @@
 // 设置与外观：字体、字号、根目录。改完立刻生效，不需要重启。
 
 import { api, fileUrl } from '../repo/ipc'
-import { DEFAULT_SETTINGS, fontStack, codeStack, LINE_HEIGHT } from '../config/constants'
+import {
+  DEFAULT_SETTINGS,
+  fontStack,
+  codeStack,
+  clampFontLevel,
+  sizeOfLevel,
+  MAX_FONT_LEVEL,
+  MIN_FONT_LEVEL,
+  LINE_HEIGHT,
+} from '../config/constants'
 import type { FontCatalog, Settings, Theme, ViewMode } from '../types/models'
 import { toAppError } from '../types/models'
 import { toasts } from './toasts.svelte'
@@ -94,16 +103,55 @@ class SettingsStore {
   apply() {
     this.applyTheme()
     const root = document.documentElement
+    const px = sizeOfLevel(this.value.font_level)
     root.style.setProperty('--font-body', fontStack(this.value.body_font))
     root.style.setProperty('--font-code', codeStack(this.value.code_font))
-    root.style.setProperty('--font-size-base', `${this.value.base_size}px`)
+    root.style.setProperty('--font-size-base', `${px}px`)
     root.style.setProperty('--line-height', String(LINE_HEIGHT))
-    root.style.setProperty('--crepe-base-font-size', `${this.value.base_size}px`)
+    // Crepe 把标题、代码、引用都按这个基准算 em，改它等于整体缩放
+    root.style.setProperty('--crepe-base-font-size', `${px}px`)
     root.style.setProperty('--crepe-font-default', fontStack(this.value.body_font))
     root.style.setProperty('--crepe-font-title', fontStack(this.value.body_font))
     root.style.setProperty('--crepe-font-code', codeStack(this.value.code_font))
     root.style.setProperty('--sidebar-width', `${this.value.sidebar_width}px`)
     this.injectFontFaces()
+  }
+
+  /** 字号级别（1–5），第 3 级为默认 */
+  get fontLevel(): number {
+    return clampFontLevel(this.value.font_level)
+  }
+
+  /** 当前级别对应的正文 px，设置面板里显示用 */
+  get fontPx(): number {
+    return sizeOfLevel(this.fontLevel)
+  }
+
+  get canEnlarge(): boolean {
+    return this.fontLevel < MAX_FONT_LEVEL
+  }
+
+  get canShrink(): boolean {
+    return this.fontLevel > MIN_FONT_LEVEL
+  }
+
+  async setFontLevel(level: number) {
+    const next = clampFontLevel(level)
+    if (next === this.fontLevel) return
+    await this.patch({ font_level: next })
+  }
+
+  async enlargeFont() {
+    await this.setFontLevel(this.fontLevel + 1)
+  }
+
+  async shrinkFont() {
+    await this.setFontLevel(this.fontLevel - 1)
+  }
+
+  async setBodyFont(font: string) {
+    if (!font || font === this.value.body_font) return
+    await this.patch({ body_font: font })
   }
 
   /** 主题只做一件事：给 <html> 挂 data-theme，配色全在 app.css 里 */
@@ -136,6 +184,9 @@ class SettingsStore {
     el.textContent = rules
   }
 
+  /** 下拉框选项：系统里的中文字体 + 导入的字体。
+   *  当前正文排在第一位——用户把字体换成本机没装的（或换了机器），
+   *  选项里必须还能看到当前值，否则 select 会静默跳到第一个选项。 */
   get allFonts(): string[] {
     const imported = this.fonts.imported.map(
       (p) =>
@@ -144,7 +195,10 @@ class SettingsStore {
           .pop()
           ?.replace(/\.(ttf|otf|woff2)$/i, '') ?? '',
     )
-    return [...new Set([...this.fonts.system, ...imported.filter(Boolean)])]
+    const list = [...new Set([...this.fonts.system, ...imported.filter(Boolean)])]
+    const current = this.value.body_font
+    if (current && !list.includes(current)) return [current, ...list]
+    return list
   }
 }
 

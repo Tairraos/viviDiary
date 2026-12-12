@@ -67,6 +67,11 @@ export const ICON_PATHS: Record<string, string> = {
     '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m16 6l-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
   x: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/>',
   plus: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7v14"/>',
+  // 下面两个不是 Lucide 原名：字体缩放需要「A + 箭头」，A 用折线画，箭头单独走
+  'font-larger':
+    '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2.5 20L7.5 6l5 14"/><path d="M4.4 15.6h6.2"/><path d="M18 19V7"/><path d="M15.2 9.8L18 7l2.8 2.8"/></g>',
+  'font-smaller':
+    '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2.5 20L7.5 6l5 14"/><path d="M4.4 15.6h6.2"/><path d="M18 7v12"/><path d="M15.2 16.2L18 19l2.8-2.8"/></g>',
   check:
     '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 6L9 17l-5-5"/>',
   'chevron-left':

@@ -4,8 +4,10 @@ use crate::error::{AppError, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-pub const MIN_SIZE: u16 = 12;
-pub const MAX_SIZE: u16 = 24;
+/// 字号分 5 级（第 3 级 = 16px 是默认值），工具栏的 A- / A+ 在这条轴上走。
+pub const MIN_FONT_LEVEL: u8 = 1;
+pub const MAX_FONT_LEVEL: u8 = 5;
+pub const DEFAULT_FONT_LEVEL: u8 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -16,8 +18,8 @@ pub struct Settings {
     pub body_font: String,
     /// 代码等宽字体族名
     pub code_font: String,
-    /// 基准字号 12–24
-    pub base_size: u16,
+    /// 字号级别 1–5，第 3 级等于设计稿的 16px
+    pub font_level: u8,
     /// 侧栏宽度
     pub sidebar_width: u16,
     /// 上次打开的日记
@@ -36,7 +38,7 @@ impl Default for Settings {
             root_dir: None,
             body_font: "PingFang SC".into(),
             code_font: "SF Mono".into(),
-            base_size: 16,
+            font_level: DEFAULT_FONT_LEVEL,
             sidebar_width: 300,
             last_entry_id: None,
             view_mode: "tree".into(),
@@ -62,7 +64,7 @@ impl Settings {
 
     /// 越界值一律夹回合法区间，避免手改 settings.json 把界面搞崩。
     pub fn normalized(mut self) -> Settings {
-        self.base_size = self.base_size.clamp(MIN_SIZE, MAX_SIZE);
+        self.font_level = self.font_level.clamp(MIN_FONT_LEVEL, MAX_FONT_LEVEL);
         self.sidebar_width = self.sidebar_width.clamp(220, 480);
         if self.body_font.trim().is_empty() {
             self.body_font = "PingFang SC".into();
@@ -150,24 +152,34 @@ mod tests {
     #[test]
     fn defaults_are_sane() {
         let s = Settings::default();
-        assert_eq!(s.base_size, 16);
+        assert_eq!(s.font_level, DEFAULT_FONT_LEVEL);
         assert!(s.root().is_err());
     }
 
     #[test]
     fn out_of_range_values_are_clamped() {
         let s = Settings {
-            base_size: 99,
+            font_level: 99,
             sidebar_width: 10,
             body_font: "  ".into(),
             view_mode: "weird".into(),
             ..Default::default()
         }
         .normalized();
-        assert_eq!(s.base_size, MAX_SIZE);
+        assert_eq!(s.font_level, MAX_FONT_LEVEL);
         assert_eq!(s.sidebar_width, 220);
         assert_eq!(s.body_font, "PingFang SC");
         assert_eq!(s.view_mode, "tree");
+    }
+
+    #[test]
+    fn zero_font_level_is_clamped_up() {
+        let s = Settings {
+            font_level: 0,
+            ..Default::default()
+        }
+        .normalized();
+        assert_eq!(s.font_level, MIN_FONT_LEVEL);
     }
 
     #[test]
@@ -177,15 +189,24 @@ mod tests {
         let path = dir.join("settings.json");
         let s = Settings {
             body_font: "Songti SC".into(),
-            base_size: 20,
+            font_level: 5,
             theme: "dark".into(),
             ..Default::default()
         };
         s.save(&path).unwrap();
         let back = Settings::load(&path);
         assert_eq!(back.body_font, "Songti SC");
-        assert_eq!(back.base_size, 20);
+        assert_eq!(back.font_level, 5);
         assert_eq!(back.theme, "dark", "主题要能持久化");
+    }
+
+    #[test]
+    fn legacy_base_size_is_ignored_without_panic() {
+        // 0.1.9 之前写下的 settings.json 里是 base_size，读新版本不能炸，落回默认级别
+        let json = r#"{"body_font":"PingFang SC","base_size":20,"theme":"dark"}"#;
+        let s = serde_json::from_str::<Settings>(json).unwrap().normalized();
+        assert_eq!(s.font_level, DEFAULT_FONT_LEVEL);
+        assert_eq!(s.theme, "dark");
     }
 
     #[test]

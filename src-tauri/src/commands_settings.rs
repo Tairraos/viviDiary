@@ -6,20 +6,6 @@ use crate::state::{allow_scope, init_root, AppState};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-/// 系统里常见的可用字体族，供设置面板挑选（导入的字体在 `list_fonts` 里另给）。
-pub const SYSTEM_FONTS: [&str; 10] = [
-    "PingFang SC",
-    "Songti SC",
-    "Heiti SC",
-    "Kaiti SC",
-    "Hiragino Sans GB",
-    "STSong",
-    "Helvetica Neue",
-    "Times New Roman",
-    "Georgia",
-    "Menlo",
-];
-
 #[derive(serde::Serialize)]
 pub struct FontCatalog {
     pub system: Vec<String>,
@@ -67,10 +53,18 @@ pub async fn pick_root_folder(
     Ok(Some(state.write_settings(s)?))
 }
 
+/// 下拉框的选项来源：系统里装了什么就给什么（`fonts::installed_chinese_families`
+/// 走 CoreText，含用户自己装的中文字体），再加上导入到 App Support 的字体文件。
 #[tauri::command]
 pub async fn list_fonts(state: State<'_, AppState>) -> Result<FontCatalog> {
+    let installed = crate::fonts::installed_chinese_families();
+    let system: Vec<String> = if installed.is_empty() {
+        crate::fonts::FALLBACK_FONTS.iter().map(|s| s.to_string()).collect()
+    } else {
+        installed.to_vec()
+    };
     Ok(FontCatalog {
-        system: SYSTEM_FONTS.iter().map(|s| s.to_string()).collect(),
+        system,
         imported: settings::list_imported_fonts(&state.support),
     })
 }

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { MAX_BASE_SIZE, MIN_BASE_SIZE } from '../config/constants.ts'
   import { settings } from '../runtime/settings.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import MaintenanceSection from './MaintenanceSection.svelte'
@@ -79,19 +78,14 @@
       </div>
 
       <div class="row">
-        <span>基准字号</span>
-        <input
-          type="range"
-          min={MIN_BASE_SIZE}
-          max={MAX_BASE_SIZE}
-          step="1"
-          value={settings.value.base_size}
-          oninput={(e) => settings.patch({ base_size: Number(e.currentTarget.value) })}
-        />
-        <span class="num">{settings.value.base_size}px</span>
+        <span>字号</span>
+        <span class="num">第 {settings.fontLevel} 级 · {settings.fontPx}px</span>
       </div>
 
-      <p class="note">正文按该字号显示，行高固定 1.65 倍；侧栏与附件栏不跟随。</p>
+      <p class="note">
+        字号分 5 级（第 3 级是默认的 16px），用编辑器上方格式栏的 A- / A+
+        调整；标题、代码、引用会一起缩放。侧栏与附件栏不跟随。
+      </p>
 
       <button class="act self" onclick={() => settings.importFont()} disabled={busy}>
         导入字体文件（.ttf / .otf / .woff2）
@@ -227,14 +221,7 @@
     font-size: 11.5px;
   }
 
-  input[type='range'] {
-    flex: 1;
-    accent-color: var(--accent);
-  }
-
   .num {
-    width: 42px;
-    text-align: right;
     font-family: var(--font-code);
     font-size: 10.5px;
     color: var(--faint);

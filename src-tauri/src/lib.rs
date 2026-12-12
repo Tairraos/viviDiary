@@ -9,6 +9,7 @@ pub mod commands_pending;
 pub mod commands_settings;
 pub mod entry;
 pub mod error;
+pub mod fonts;
 pub mod fs;
 pub mod history;
 pub mod image;

@@ -47,7 +47,7 @@ types/     models.ts / date.ts           模型与纯函数
 - **重建键**：`${activeId}:${mode}`。换日记或切换所见即所得/源码时整体重建，不做增量 patch——增量同步两个编辑器的光标与选区是纯亏本生意。
 - 单一真源是 `workspace.body`。Crepe 的 `markdownUpdated` 回写 body；它自己因程序化写入触发时不回传（`silent` 标记）。
 - 关掉 `ImageBlock` 特性：正文不允许插图（验收 V7）。粘贴图片在外层 `onpaste` 里拦截成附件。
-- 打开 `Table` 特性：工具栏的插入表格、行列表格操作、Crepe 自带的拖拽手柄都依赖它。
+- 关掉 `Table` / `Latex` 特性：可视化入口一律不提供（设计如此，见 `docs/exec-plans/tech-debt-tracker.md` 的「设计决策」）。GFM 表格 schema 仍在 preset 里，已有表格照常渲染与往返。
 - 主题：`frame.css` 的结构 + `ui/milkdown-theme.css` 用 `!important` 覆盖调色板。覆盖必须带注释说明为什么用 `!important`（Crepe 把变量定义在 `.milkdown` 自身上，父级继承压不过）。
 
 ### 4.1 自己加的 schema：下划线
@@ -58,10 +58,10 @@ types/     models.ts / date.ts           模型与纯函数
 |---|---|
 | `$mark('underline')` 的 `parseMarkdown` | mdast 的 `u` 节点 → ProseMirror mark |
 | 同一 `$mark` 的 `toMarkdown` + `$remark` 里注册的 `toMarkdownExtensions.handlers.u` | ProseMirror mark → `<u>…</u>`。**缺了 handler 会让 `getMarkdown` 直接抛错**，保存整条链路就断在这 |
-| `$remark` 里的文本切分 | preset 会把不认识的 `<u>` 内联 html 降级成纯文本，这里再把 `<u>…</u>` 切回 `u` 节点 |
+| `$remark` 里的 `<u>` 配对 | preset 会把内联 `<u>` 解析成**原子 html 节点**（不是纯文本，编辑不了、也不会触发文本切分），所以要在 remark 阶段把「开标签 + 内容 + 闭标签」重组成一个 `u` 节点 |
 
 - 插件必须在 `crepe.create()` **之前** `use()`：schema 在 create 时构建，之后再挂会重建编辑器。
-- `$remark` 返回 `[options, plugin]`，传进 `use()` 的是 `.plugin`（传组合体类型不通过）。
+- `$remark` 返回的是 `[optionsCtx, plugin]` **元组**，必须整个展开注入：`use([underlineMark, ...underlineRemark])`。只传 `.plugin` 会让 `ctx.get(options.key)` 抛 `Context "remarkUnderline" not found`。
 - 写回格式是 CommonMark 允许的内联 HTML，换任何编辑器都不丢；最坏情况只是在编辑器里看到字面量 `<u>`，正文本身不会丢。
 
 ## 5. 格式工具栏的接线
@@ -71,7 +71,9 @@ types/     models.ts / date.ts           模型与纯函数
 - **两种编辑器各实现一份 `Formatter`**：`ui/milkdown-format.ts`（走 ProseMirror 命令）、`SourceEditor.svelte` 内部（直接改 Markdown 文本，`<u>`/`</u>` 也在这里配对）。
 - 工具栏按钮一律 `mousedown` 时 `preventDefault`：不这么做，点按钮会先让编辑器失焦、选区消失，格式就落空了。
 - 高亮靠 `document.selectionchange` 重算，不监听编辑器事件——两种编辑器都会触发它，工具栏不该知道现在是谁。
-- 表格行列按钮只在 `probe()` 报出 `table`（光标在表格内）时出现；源码模式下这份回报为空，按钮就不出现（源码里直接写表格更省事）。
+- **字号 A- / A+ 与字体下拉框不走这张注册表**：它们改的是「这屏内容怎么显示」，属于全局设置而非文档格式，所以直接调 `settings.shrinkFont()/enlargeFont()/setBodyFont()`——换了编辑器、切了日记，字号和字体都该保持不变。
+- **5 级字号只动一个变量**：`settings.apply()` 把级别换算成 px 写进 `--font-size-base` 与 `--crepe-base-font-size`，Crepe 的标题/代码/引用都是按基准算 em，所以一处改动全篇等比缩放；`FONT_SIZES` 与 `sizeOfLevel()` 在 `config/constants.ts`，越界由 `clampFontLevel()` 夹回。
+- 字体清单来自后端 `list_fonts`（CoreText 枚举 + 字形探针），`settings.allFonts` 会把**当前正文字体**顶到第一位——用户换到没装这个字体的机器时，下拉框不能静默跳到别的选项。
 
 ## 6. 时序规则
 
