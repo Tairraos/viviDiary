@@ -68,6 +68,9 @@ export const ICON_PATHS: Record<string, string> = {
   x: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/>',
   plus: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7v14"/>',
   // 下面两个不是 Lucide 原名：字体缩放需要「A + 箭头」，A 用折线画，箭头单独走
+  /* 魔术棒：AI 起标题。一道斜杆 + 两处星芒，16px 下也能看出不是「笔」 */
+  'wand-sparkles':
+    '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m21.64 3.64l-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7l3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/></g>',
   'font-larger':
     '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M2.5 20L7.5 6l5 14"/><path d="M4.4 15.6h6.2"/><path d="M18 19V7"/><path d="M15.2 9.8L18 7l2.8 2.8"/></g>',
   'font-smaller':

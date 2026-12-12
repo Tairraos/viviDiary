@@ -39,7 +39,8 @@ pub async fn snapshot_entry(
     if let Ok(root) = state.root() {
         let _ = crate::history::write_weekly(&root, &id, &text);
     }
-    state.with_index(|index| versions::snapshot(index.conn(), &id, &text))
+    let blobs = versions::blob_dir(&state.config);
+    state.with_index(|index| versions::snapshot(index.conn(), &blobs, &id, &text))
 }
 
 #[tauri::command]
@@ -49,16 +50,19 @@ pub async fn list_versions(state: State<'_, AppState>, id: String) -> Result<Vec
 
 #[tauri::command]
 pub async fn read_version(state: State<'_, AppState>, version_id: i64) -> Result<String> {
-    state.with_index(|index| versions::read(index.conn(), version_id).map(|(_, t)| t))
+    let blobs = versions::blob_dir(&state.config);
+    state.with_index(|index| versions::read(index.conn(), &blobs, version_id).map(|(_, t)| t))
 }
 
 /// 恢复前先给当前内容拍一张快照——恢复本身也必须可撤销。
 #[tauri::command]
 pub async fn restore_version(state: State<'_, AppState>, version_id: i64) -> Result<Entry> {
     let root = state.root()?;
-    let (entry_id, text) = state.with_index(|index| versions::read(index.conn(), version_id))?;
+    let blobs = versions::blob_dir(&state.config);
+    let (entry_id, text) =
+        state.with_index(|index| versions::read(index.conn(), &blobs, version_id))?;
     if let Ok((_, current)) = render_current(&state, &entry_id) {
-        state.with_index(|index| versions::snapshot(index.conn(), &entry_id, &current))?;
+        state.with_index(|index| versions::snapshot(index.conn(), &blobs, &entry_id, &current))?;
     }
 
     let mut restored = entry::parse(&text)?;

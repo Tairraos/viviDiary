@@ -2,14 +2,14 @@
 
 import type { Settings } from '../types/models'
 
-/** 编辑停顿多久落盘（需求 §9） */
-export const AUTOSAVE_MS = 800
+/** 编辑停顿多久落盘（需求 §9）。失焦会先走一次强制落盘，这里是兜底节奏 */
+export const AUTOSAVE_MS = 60 * 1000
 /** 标题防抖（需求 §4） */
 export const TITLE_DEBOUNCE_MS = 500
 /** 空闲多久判定会话结束、生成版本快照（需求 §9） */
 export const SESSION_IDLE_MS = 5 * 60 * 1000
-/** 编辑中每 2 分钟自动打一份本地快照（需求 §9 D11） */
-export const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000
+/** 编辑中每小时打一份本地快照（需求 §9 D11）；同一小时内只留最新，由后端 prune 保证 */
+export const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000
 /** 搜索输入防抖 */
 export const SEARCH_DEBOUNCE_MS = 180
 
@@ -42,6 +42,9 @@ export const DEFAULT_SETTINGS: Settings = {
   view_mode: 'tree',
   never_remind_download: false,
   theme: 'light',
+  llm_base_url: '',
+  llm_api_key: '',
+  llm_model: '',
 }
 
 /** 备用字体栈，避免用户选的字体缺字时掉到系统默认衬线 */

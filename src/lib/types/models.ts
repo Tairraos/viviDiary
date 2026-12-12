@@ -92,6 +92,11 @@ export interface Settings {
   never_remind_download: boolean
   /** 亮/暗配色，切换后写进 `~/.viviDiary/settings.json` */
   theme: Theme
+  /** LLM 起标题：OpenAI 兼容的根地址，如 `https://api.openai.com/v1` */
+  llm_base_url: string
+  /** 密钥只存本机 `~/.viviDiary/settings.json`（权限 600） */
+  llm_api_key: string
+  llm_model: string
 }
 
 export type Theme = 'light' | 'dark'
@@ -116,9 +121,9 @@ export interface CloudVersion {
   size: number
 }
 
+/** 可选字体：0.1.13 起只列系统已安装的中文字体，不再支持导入字体文件 */
 export interface FontCatalog {
   system: string[]
-  imported: string[]
 }
 
 export type ViewMode = 'tree' | 'calendar' | 'search'

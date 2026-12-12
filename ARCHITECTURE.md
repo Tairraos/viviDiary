@@ -31,14 +31,16 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 | 附件落盘 | `src-tauri/src/attachment.rs` | `<序号>-<sha256前8>.<ext>`、内容去重、路径穿越防护、视频 500MB 上限 |
 | 索引 | `src-tauri/src/index.rs` | SQLite + FTS5 `trigram`、增量校验、检索、版本行的 id 迁移 |
 | 检索用纯文本 | `src-tauri/src/text.rs` | Markdown 标记剥离（`plain_text`），只服务索引，展示永远用原文件 |
-| 版本 | `src-tauri/src/versions.rs` | zstd 快照、sha256 去重、小时/天/周三级清理、每周 `VACUUM INTO` → zip |
+| 版本 | `src-tauri/src/versions.rs` | 内容存到 `~/.viviDiary/versions/<sha>.zst`（内容寻址，全库共享）、SQLite 只留 `versions` 清单、GFS 清理、旧 BLOB 一次性迁出 |
+| 版本归档 | `src-tauri/src/archive.rs` | 每周 `VACUUM INTO` → zip → `_backup/versions-<年>-W<周>.zip`，保留最近 8 周 + 每月 1 份 |
 | 云端周历史 | `src-tauri/src/history.rs` | `_history/<年>/<id>/<年>-W<周>.md`，同周覆盖、每篇最多 3 个 |
 | 未下载文件 | `src-tauri/src/pending.rs` | 扫 `.icloud` 占位桩（正文/历史/归档三目录）、`brctl download` 触发 |
-| 设置 | `src-tauri/src/settings.rs` | `~/.viviDiary/settings.json`（含旧路径迁移）、主题、字号级别/侧栏宽度夹取、字体导入 |
+| 设置 | `src-tauri/src/settings.rs` | `~/.viviDiary/settings.json`（含旧路径迁移、写盘后 chmod 600）、主题、字号级别/侧栏宽度夹取、LLM 三项 + `llm_ready()` |
+| AI 起标题 | `src-tauri/src/llm.rs` | OpenAI 兼容 `/chat/completions`、reqwest + rustls、30s 超时、正文截 4000 字、输出只取第一行并清洗到 ≤32 字 |
 | 字体枚举 | `src-tauri/src/fonts.rs` | CoreText `CTFontManagerCopyAvailableFontFamilyNames` + 字形探针筛中文字体，`OnceLock` 缓存 |
 | 共享状态 | `src-tauri/src/state.rs` | 根目录、设置、索引连接、asset 协议 scope |
 | 错误 | `src-tauri/src/error.rs` | 序列化为 `{kind, message}` 两个字段 |
-| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_entry_date.rs` / `commands_media.rs` / `commands_maint.rs` / `commands_history.rs` / `commands_pending.rs` | 按域拆分以守住 300 行/文件；改日期单独一个文件，因为它要把五处状态一起搬 |
+| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_entry_date.rs` / `commands_media.rs` / `commands_maint.rs` / `commands_history.rs` / `commands_pending.rs` / `commands_ai.rs` | 按域拆分以守住 300 行/文件；改日期单独一个文件，因为它要把五处状态一起搬；AI 单独一个文件，因为它 async 且依赖网络 |
 | 组装 | `src-tauri/src/lib.rs` | 建原生菜单（含【日记全量下载】的动态亮/灰）、注册插件、state 与全部命令 |
 
 **Rust 文件规模**：单文件上限 300 行由 `scripts/check-arch.mjs` R3 守。超限时拆模块（`index_tests.rs` / `versions_tests.rs` 就是这么来的），不改阈值。
@@ -49,10 +51,10 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 src/lib/types/    models.ts（模型与错误归一化）、date.ts（日期与树结构的纯函数）
 src/lib/config/   constants.ts（8 个时序常量 + 字体栈 + 默认设置）
 src/lib/repo/     ipc.ts（唯一的 invoke 调用点 + asset URL 转换）
-src/lib/service/  entries.ts、media.ts、versions.ts（用例，无状态）
+src/lib/service/  entries.ts、media.ts、versions.ts、ai.ts（用例，无状态）
 src/lib/runtime/  workspace / settings / search / toasts（.svelte.ts runes 单例）
                   entry-ops.ts（新建 / 改日期 / 空白日：哪一天的规则只在这里）
-                  attachments.ts、external-watch.ts、dragdrop.ts（时序与副作用）
+                  attachments.ts、external-watch.ts、dragdrop.ts、title-ai.ts（时序与副作用）
 src/lib/ui/       App + Sidebar + 三视图 + 编辑器 + 附件栏 + 三个弹层
 ```
 
@@ -72,7 +74,7 @@ ui(编辑器) → runtime.workspace.flush()
 **改一篇日记的日期**
 
 ```
-ui(格式栏日期) → workspace.setDate()
+ui(标题行的 DateField) → workspace.setDate()
   → 草稿（无 id）: entry-ops.materialize → create_entry + open_entry → 把内存里的字写进去
   → 已有日记: 先 flush（磁盘上才是要搬的内容）→ change_entry_date
     → Rust: 读旧文件 → make_id(date, next_seq) → 写新文件 → 删旧文件
@@ -81,12 +83,18 @@ ui(格式栏日期) → workspace.setDate()
   → 前端换成新 id、重设外部改动基准点、重读历史
 ```
 
-**会话结束（切日记 / 空闲 5 分钟 / 失焦）**
+**落盘与版本（失焦 / 60 秒 / 切日记 / 每小时）**
 
 ```
-workspace.endSession()
-  → 若有脏改动：先 flush（快照读的是磁盘，脏着拍等于存了旧内容）
-  → versions::snapshot(sha256 去重 → zstd → versions/version_blobs) → GFS prune
+ui(编辑区 onfocusout) → workspace.flushNow()        ← 失焦立刻落盘
+workspace.#armAutosave（60 秒硬期限）→ flush()
+  → entry::render → fs::atomic_write → index.upsert
+
+workspace.#armSnapshot（每小时，有更新才留）
+  → 若脏：先 flush（快照读的是磁盘，脏着拍等于存了旧内容）
+  → history::write_weekly（同周覆盖，iCloud 端只留周版本）
+  → versions::snapshot(sha256 去重 → zstd → ~/.viviDiary/versions/<sha>.zst)
+  → versions::prune（GFS：≤1h 留 1、≤1d 每小时 1、≤7d 每天 1、更早每周 1 且 ≤3）
 ```
 
 **粘贴一张图片**
@@ -113,7 +121,7 @@ ui(onpaste 拦截) → runtime.attachments.attachBlobs
 
 1. **磁盘只在 `repo`**：iCloud 的驱逐、冲突副本、半写文件这些脏事必须集中在一处处理，散开就会各写一套。
 2. **原子写只在 Rust**：前端无法保证 fsync 与 rename 的顺序，写坏一次就是日记丢失。
-3. **版本与索引不进同步目录**：SQLite 跨 iCloud 同步必坏（WAL 伴生文件被分别上传）。所以索引与版本都在 `Application Support`，同步目录只有 `.md` 与附件。
+3. **版本与索引不进同步目录**：SQLite 跨 iCloud 同步必坏（WAL 伴生文件被分别上传）。所以索引在 `Application Support`、版本内容在 `~/.viviDiary/versions`，同步目录只有 `.md` 与附件。版本内容也**不塞进 SQLite 的 BLOB**——那样删库就是删历史，而历史本该比索引活得久。
 4. **正文与附件严格分离**：正文是 Markdown 纯文本，媒体只以「附件」身份存在，由 front-matter 的 `attachments` 数组承载顺序。这样 `V7` 验收项（正文无媒体）可以机械校验。
 
 ## 5. 校验方式
@@ -126,5 +134,7 @@ ui(onpaste 拦截) → runtime.attachments.attachBlobs
 | 正文无媒体节点 | `entry::find_media_in_body` 单测 + 保存时拒绝（V7） |
 | 原子写 | `fs::atomic_write` 单测（残留 `.tmp` 不污染终态） |
 | 版本可恢复 | `versions` 单测（V4：3 次编辑 3 个可恢复版本） |
+| 版本内容在磁盘上 | `versions` 单测（V12：`<sha>.zst` 文件、同内容共一份、旧 BLOB 迁出幂等） |
+| 标题清洗 | `llm` 单测（V13：多行/引号/「标题：」前缀/超长截断） |
 | 中文检索 | `index` 单测（V3：1000 篇 <100ms，含 2 字查询兜底） |
 | 图像压缩 | `image` 单测（V1：4000×3000 → 1920 长边、体积下降） |

@@ -27,6 +27,30 @@
   --crepe-font-code: var(--content-code) !important;
 }
 
+/* 标题阶梯：正文 +2 / +4 / +6 / +8 / +10。
+   用 px 而不是 em 写死差值——级别之间固定差 2px，才能一眼看出「这笔是几级标题」；
+   正文字号整体放大缩小时，阶梯跟着平移而不是等比拉伸。 */
+.milkdown .ProseMirror h5 {
+  font-size: calc(var(--font-size-base) + 2px) !important;
+}
+.milkdown .ProseMirror h4 {
+  font-size: calc(var(--font-size-base) + 4px) !important;
+}
+.milkdown .ProseMirror h3 {
+  font-size: calc(var(--font-size-base) + 6px) !important;
+}
+.milkdown .ProseMirror h2 {
+  font-size: calc(var(--font-size-base) + 8px) !important;
+}
+.milkdown .ProseMirror h1 {
+  font-size: calc(var(--font-size-base) + 10px) !important;
+}
+
+/* Crepe 给列表项留了 10px 的 gap，加上序号右对齐的空白，符号和文字离得有点远 */
+.milkdown .milkdown-list-item-block li {
+  gap: 4px;
+}
+
 /* 列表的圆点与序号取的是 --crepe-color-outline（那是给描边用的浅灰），
    正文里的符号应该和正文同色，否则读起来像一排未激活的控件 */
 .milkdown .milkdown-list-item-block li .label-wrapper,

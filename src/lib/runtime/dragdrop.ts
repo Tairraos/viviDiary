@@ -2,6 +2,7 @@
 // webview 关掉了 HTML5 文件拖放（dragDropEnabled 默认 true），所以必须走原生事件。
 
 import { getCurrentWebview } from '@tauri-apps/api/webview'
+import * as attach from './attachments.ts'
 import { toasts } from './toasts.svelte.ts'
 import { workspace } from './workspace.svelte.ts'
 
@@ -15,7 +16,7 @@ export async function listenFileDrop(): Promise<() => void> {
         toasts.warn('先打开一篇日记，附件才能有归处')
         return
       }
-      void workspace.attachPaths(paths)
+      void attach.attachPaths(workspace, paths)
     })
     return unlisten
   } catch {

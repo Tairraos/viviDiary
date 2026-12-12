@@ -86,6 +86,14 @@ mod tests {
         dir
     }
 
+    /// 版本内容落在文件里，测试也给一个独立目录
+    fn blob_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("vividiary-blob-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
     fn write_entry(root: &Path, id: &str) -> Entry {
         let e = Entry {
             id: id.into(),
@@ -117,7 +125,7 @@ mod tests {
 
         let mut index = Index::open_memory().unwrap();
         index.upsert_entry(&old, "/x", 1, 10).unwrap();
-        crate::versions::snapshot(index.conn(), id, "正文").unwrap();
+        crate::versions::snapshot(index.conn(), &blob_dir("all"), id, "正文").unwrap();
 
         let moved = reassign(&root, &mut index, id, "2025-03-04").unwrap();
         assert_eq!(moved.id, "2025-03-04-01");

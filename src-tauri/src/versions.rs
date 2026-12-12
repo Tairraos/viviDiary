@@ -1,12 +1,15 @@
 //! 版本快照：完整快照（不做增量链）+ sha256 内容寻址去重 + zstd 压缩 + GFS 保留策略。
 //!
 //! 增量链一处损坏则整条历史报废，日记不值得冒这个险；体积问题交给去重和压缩解决。
+//!
+//! **内容存在文件里**：`~/.viviDiary/versions/<sha>.zst`，和 settings.json 放在一起，
+//! 用户看得见、能一起备份。SQLite 只留元数据（哪一篇、什么时候、是否永久保留），
+//! 所以在索引库重建/删除时历史不会跟着消失。
 
 use crate::error::{AppError, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::collections::HashSet;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub const ZSTD_LEVEL: i32 = 6;
@@ -23,8 +26,36 @@ pub struct VersionMeta {
     pub pinned: bool,
 }
 
+/// 本地版本内容目录。用户可见、可备份，且绝不在 iCloud 目录里。
+pub fn blob_dir(config: &Path) -> PathBuf {
+    config.join("versions")
+}
+
+fn blob_path(dir: &Path, sha: &str) -> PathBuf {
+    dir.join(format!("{sha}.zst"))
+}
+
+/// 内容寻址：同一份内容只会有一个文件，因此在两篇日记之间也是共享的。
+fn write_blob(dir: &Path, sha: &str, packed: &[u8]) -> Result<()> {
+    let path = blob_path(dir, sha);
+    if path.exists() {
+        return Ok(());
+    }
+    crate::fs::ensure_dir(dir)?;
+    crate::fs::atomic_write(&path, packed)
+}
+
+fn read_blob(dir: &Path, sha: &str) -> Result<Vec<u8>> {
+    std::fs::read(blob_path(dir, sha)).map_err(|e| AppError::io("读取版本内容失败", e))
+}
+
 /// 生成一次快照。内容与上一版相同则跳过（返回 `None`）。
-pub fn snapshot(conn: &Connection, entry_id: &str, text: &str) -> Result<Option<VersionMeta>> {
+pub fn snapshot(
+    conn: &Connection,
+    dir: &Path,
+    entry_id: &str,
+    text: &str,
+) -> Result<Option<VersionMeta>> {
     let sha = crate::attachment::sha256_hex(text.as_bytes());
 
     let last: Option<String> = conn
@@ -41,12 +72,9 @@ pub fn snapshot(conn: &Connection, entry_id: &str, text: &str) -> Result<Option<
     let packed =
         zstd::encode_all(text.as_bytes(), ZSTD_LEVEL).map_err(|e| AppError::Invalid(format!("压缩失败：{e}")))?;
     let created = crate::entry::now_iso();
+    write_blob(dir, &sha, &packed)?;
 
     let tx = conn.unchecked_transaction()?;
-    tx.execute(
-        "INSERT OR IGNORE INTO version_blobs (sha, data, created) VALUES (?1, ?2, ?3)",
-        params![sha, packed, created],
-    )?;
     tx.execute(
         "INSERT INTO versions (entry_id, sha, created, bytes) VALUES (?1, ?2, ?3, ?4)",
         params![entry_id, sha, created, text.len() as i64],
@@ -54,7 +82,7 @@ pub fn snapshot(conn: &Connection, entry_id: &str, text: &str) -> Result<Option<
     let id = tx.last_insert_rowid();
     tx.commit()?;
 
-    prune(conn, entry_id)?;
+    prune(conn, dir, entry_id)?;
 
     Ok(Some(VersionMeta {
         id,
@@ -102,7 +130,7 @@ pub fn pin(conn: &Connection, version_id: i64, pinned: bool) -> Result<()> {
 }
 
 /// 取回某个版本的完整文本。
-pub fn read(conn: &Connection, version_id: i64) -> Result<(String, String)> {
+pub fn read(conn: &Connection, dir: &Path, version_id: i64) -> Result<(String, String)> {
     let (entry_id, sha): (String, String) = conn
         .query_row(
             "SELECT entry_id, sha FROM versions WHERE id = ?1",
@@ -111,11 +139,7 @@ pub fn read(conn: &Connection, version_id: i64) -> Result<(String, String)> {
         )
         .optional()?
         .ok_or_else(|| AppError::NotFound(format!("版本 {version_id}")))?;
-    let data: Vec<u8> = conn.query_row(
-        "SELECT data FROM version_blobs WHERE sha = ?1",
-        params![sha],
-        |r| r.get(0),
-    )?;
+    let data = read_blob(dir, &sha)?;
     let raw = zstd::decode_all(&data[..])
         .map_err(|e| AppError::Invalid(format!("解压失败：{e}")))?;
     let text = String::from_utf8(raw)
@@ -133,7 +157,7 @@ pub fn read(conn: &Connection, version_id: i64) -> Result<(String, String)> {
 /// | 更早 | 每 ISO 周 1 个，最多 3 个周版本（跨度 ≤ 4 周） |
 ///
 /// `pinned`（手动标记永久）的版本不参与清理，优先级高于上面所有规则。
-pub fn prune(conn: &Connection, entry_id: &str) -> Result<usize> {
+pub fn prune(conn: &Connection, dir: &Path, entry_id: &str) -> Result<usize> {
     let all = list(conn, entry_id)?; // 新 → 旧
     let now = chrono::Local::now();
     let mut keep: HashSet<i64> = HashSet::new();
@@ -180,101 +204,57 @@ pub fn prune(conn: &Connection, entry_id: &str) -> Result<usize> {
             removed += 1;
         }
     }
-    conn.execute(
-        "DELETE FROM version_blobs WHERE sha NOT IN (SELECT sha FROM versions)",
-        [],
-    )?;
+    drop_orphan_blobs(conn, dir)?;
     Ok(removed)
 }
 
-/// 每周归档：`VACUUM INTO` 一致性副本 → zip → `_backup/`。返回新建归档路径。
-pub fn archive_week(conn: &Connection, root: &Path) -> Result<Option<PathBuf>> {
-    let now = chrono::Local::now();
-    let wk = chrono::Datelike::iso_week(&now);
-    let label = format!("versions-{}-W{:02}", wk.year(), wk.week());
-    let backup = root.join("_backup");
-    crate::fs::ensure_dir(&backup)?;
-    let dest = backup.join(format!("{label}.zip"));
-    if dest.exists() {
-        return Ok(None);
-    }
-
-    let tmp = std::env::temp_dir().join(format!("vividiary-{}-{}.db", label, std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
-    let sql = format!("VACUUM INTO '{}'", tmp.to_string_lossy().replace('\'', "''"));
-    conn.execute_batch(&sql)
-        .map_err(|e| AppError::Db(format!("导出索引快照失败：{e}")))?;
-    let bytes = std::fs::read(&tmp).map_err(|e| AppError::io("读取快照失败", e))?;
-    let _ = std::fs::remove_file(&tmp);
-
-    let mut zbuf = std::io::Cursor::new(Vec::<u8>::new());
-    {
-        let mut zw = zip::ZipWriter::new(&mut zbuf);
-        let opts = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
-        zw.start_file(format!("{label}.db"), opts)
-            .map_err(|e| AppError::Invalid(format!("打包失败：{e}")))?;
-        zw.write_all(&bytes)
-            .map_err(|e| AppError::Invalid(format!("写入压缩包失败：{e}")))?;
-        zw.finish()
-            .map_err(|e| AppError::Invalid(format!("封包失败：{e}")))?;
-    }
-
-    crate::fs::atomic_write(&dest, zbuf.get_ref())?;
-    retain_archives(&backup)?;
-    Ok(Some(dest))
-}
-
-/// 保留最近 8 周 + 每月 1 份，更早的删掉。
-fn retain_archives(backup: &Path) -> Result<()> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir(backup)
-        .map_err(|e| AppError::io("读取归档目录失败", e))?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.extension().map(|e| e == "zip").unwrap_or(false)
-                && p.file_name()
-                    .and_then(|n| n.to_str())
-                    .map(|n| n.starts_with("versions-"))
-                    .unwrap_or(false)
-        })
-        .collect();
-    files.sort();
-    files.reverse();
-
-    let mut seen_month: HashSet<String> = HashSet::new();
-    for (i, path) in files.iter().enumerate() {
-        // versions-YYYY-Www.zip → 用 ISO 周还原出周一的日期，按年月分组
-        let key = month_key_of(path);
-        if i < 8 {
-            if let Some(k) = key {
-                seen_month.insert(k);
-            }
+/// 版本行删掉之后，没有人再引用的内容文件也一起清掉。
+fn drop_orphan_blobs(conn: &Connection, dir: &Path) -> Result<()> {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Ok(()); // 还没有任何版本目录，属于正常
+    };
+    for item in rd.flatten() {
+        let path = item.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("zst") {
             continue;
         }
-        match key {
-            Some(k) if !seen_month.contains(&k) => {
-                seen_month.insert(k);
-            }
-            _ => {
-                let _ = std::fs::remove_file(path);
-            }
+        let Some(sha) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let used: Option<i64> = conn
+            .query_row(
+                "SELECT 1 FROM versions WHERE sha = ?1 LIMIT 1",
+                params![sha],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if used.is_none() {
+            let _ = std::fs::remove_file(&path);
         }
     }
     Ok(())
 }
 
-/// `versions-2026-W50.zip` → `2026-12`（该周周一的年月）。
-fn month_key_of(path: &Path) -> Option<String> {
-    use chrono::Datelike;
-    let name = path.file_name()?.to_str()?;
-    let stem = name.strip_prefix("versions-")?.strip_suffix(".zip")?;
-    let (year, week) = stem.split_once("-W")?;
-    let year: i32 = year.parse().ok()?;
-    let week: u32 = week.parse().ok()?;
-    let monday = chrono::NaiveDate::from_isoywd_opt(year, week, chrono::Weekday::Mon)?;
-    Some(format!("{}-{:02}", monday.year(), monday.month()))
+/// 一次性的老数据迁移：0.1.12 及更早把版本内容压在 SQLite 的 `version_blobs` 里，
+/// 这里把它们搬成文件再清表。重复执行是安全的（文件已存在就跳过）。
+pub fn migrate_blobs(conn: &Connection, dir: &Path) -> Result<usize> {
+    let old: Vec<(String, Vec<u8>)> = {
+        let mut stmt = conn.prepare("SELECT sha, data FROM version_blobs")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    if old.is_empty() {
+        return Ok(0);
+    }
+    for (sha, data) in &old {
+        write_blob(dir, sha, data)?;
+    }
+    conn.execute("DELETE FROM version_blobs", [])?;
+    Ok(old.len())
 }
+
+pub use crate::archive::archive_week;
+
 #[cfg(test)]
 #[path = "versions_tests.rs"]
 mod tests;

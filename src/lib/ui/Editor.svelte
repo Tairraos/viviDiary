@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as attach from '../runtime/attachments.ts'
   import { charCount } from '../service/entries.ts'
   import { imageFilesFrom } from '../service/media.ts'
   import { history } from '../runtime/history.svelte.ts'
@@ -6,6 +7,7 @@
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { formatDateTime } from '../types/date.ts'
   import AttachmentBar from './AttachmentBar.svelte'
+  import DateField from './DateField.svelte'
   import FormatToolbar from './FormatToolbar.svelte'
   import Icon from './Icon.svelte'
   import Lightbox from './Lightbox.svelte'
@@ -41,10 +43,10 @@
     e.preventDefault()
     e.stopPropagation()
     if (workspace.draft) {
-      toasts.warn('先在格式栏右侧定下日期，才能加附件')
+      toasts.warn('先在标题行右侧定下日期，才能加附件')
       return
     }
-    void workspace.attachBlobs(images)
+    void attach.attachBlobs(workspace, images)
     toasts.ok('图片已转成附件')
   }
 
@@ -55,13 +57,21 @@
   function onBodyChange(md: string) {
     workspace.setBody(md)
   }
+
+  /**
+   * 编辑区失去焦点就先落一次盘（需求 §9：失焦或 60 秒保存）。
+   * 点工具栏按钮、点附件栏都会经过这里——脏着才写，代价就是一次原子写。
+   */
+  function onBodyBlur() {
+    workspace.flushNow()
+  }
 </script>
 
 {#if !workspace.editing}
   <div class="placeholder">
     {#if workspace.missingDate}
       <p>{workspace.missingDate} 没有日记</p>
-      <p class="sub">点左下角「新写日记」写一篇，再把格式栏右侧的日期改成这一天。</p>
+      <p class="sub">点左下角「新写日记」写一篇，再把标题行右侧的日期改成这一天。</p>
     {:else}
       <p>点左下角「新写日记」开始写。</p>
       <p class="sub">所有内容都会以纯 Markdown 文件写进你选的目录。</p>
@@ -84,6 +94,7 @@
         spellcheck="false"
       />
       <div class="tools">
+        <DateField />
         <!-- 有历史才出现：没历史时显示一个点不动的图标只会让人以为坏了 -->
         {#if history.hasAny && workspace.activeId}
           <button
@@ -120,7 +131,7 @@
 
     <FormatToolbar />
 
-    <div class="body" class:wysiwyg={mode === 'wysiwyg'}>
+    <div class="body" class:wysiwyg={mode === 'wysiwyg'} onfocusout={onBodyBlur}>
       {#if mode === 'wysiwyg'}
         <MilkdownEditor key={editorKey} value={workspace.body} onchange={onBodyChange} />
       {:else}
@@ -134,9 +145,9 @@
         attachments={assets}
         assetsDir={workspace.assetsDir}
         onopen={(i) => (lightbox = i)}
-        onremove={(file) => workspace.removeAttachment(file)}
-        onreorder={(order) => workspace.reorderAttachments(order)}
-        onpick={() => workspace.attachPick()}
+        onremove={(file) => attach.removeAttachment(workspace, file)}
+        onreorder={(order) => attach.reorder(workspace, order)}
+        onpick={() => attach.attachPick(workspace)}
       />
     {/if}
 
@@ -185,13 +196,15 @@
     height: 40px;
   }
 
+  /* 标题栏字号固定为「3 级字号下的 H5」= 18px：它是界面的一部分，
+     不跟着正文字号缩放，否则放大正文时标题会先撞到窗口边 */
   .title {
     flex: 1;
     min-width: 0;
     border: none;
     outline: none;
     background: transparent;
-    font-size: 1.1rem;
+    font-size: 18px;
     font-weight: 600;
     letter-spacing: 0.01em;
   }

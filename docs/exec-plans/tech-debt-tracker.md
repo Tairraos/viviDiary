@@ -9,7 +9,7 @@
 | D2 | `docs/requirements.md` §6 | 功能缺失 | — | HEIC 解码未支持 | 用户 2026-12-11 明确「不需要 HEIC」，需求已删 | 是 | closed（2026-12-11 取消需求） |
 | D3 | `src-tauri/src/fs.rs`、`commands_entry.rs` | 可靠性 | P2 | 冲突副本与 `.icloud` 占位桩已识别并跳过/标记；「主动触发占位桩下载」**已于 2026-12-11 补齐**（`pending.rs` + `brctl download` + 启动弹窗 + 菜单项） | 已实现；剩余限制只在「何时真正落地」由 iCloud 决定 | 是 | closed（2026-12-11） |
 | D4 | `scripts/check-arch.mjs` | 门禁覆盖 | P2 | 只校验静态 import 与行数，不校验运行时边界（如 ui 层通过事件偷偷调 IO） | 阶段 E 补结构测试与 lint 规则 | 否 | open |
-| D5 | 全局 | 测试 | P2 | Rust 单测 49 个（含 V1–V4、V7、版本阶梯、云端周历史、占位桩扫描、主题与 `~/.viviDiary` 迁移、CoreText 字体枚举、改日期的五处搬家）；前端纯逻辑 29 个 Vitest 用例（`date.test.ts` 15 + `config/constants.test.ts` 4 + `runtime/entry-ops.test.ts` 10）；下划线的 Markdown 往返只做过离线脚本验证，未进单测；UI 交互仍无自动化 | 阶段 E 补组件测试（Playwright）；下划线往返值得补一条 Vitest（需要 `mdast-util-from-markdown` / `-to-markdown` 显式进 devDependencies） | 否 | open（逻辑层已覆盖，UI 未覆盖） |
+| D5 | 全局 | 测试 | P2 | Rust 单测 55 个（含 V1–V4、V7、版本阶梯、云端周历史、占位桩扫描、主题与 `~/.viviDiary` 迁移、CoreText 字体枚举、改日期的五处搬家、版本内容落文件与旧 BLOB 迁移、标题清洗）；前端纯逻辑 29 个 Vitest 用例（`date.test.ts` 15 + `config/constants.test.ts` 4 + `runtime/entry-ops.test.ts` 10）；下划线的 Markdown 往返只做过离线脚本验证，未进单测；UI 交互仍无自动化 | 阶段 E 补组件测试（Playwright）；下划线往返值得补一条 Vitest（需要 `mdast-util-from-markdown` / `-to-markdown` 显式进 devDependencies） | 否 | open（逻辑层已覆盖，UI 未覆盖） |
 | D6 | `src-tauri/icons/` | 视觉 | — | 用户 2026-12-11 提供 `icon1024.png`，已 `tauri icon` 重新生成全套图标；源图随后移到 `assets/appicon.png`（与 `assets/banner.png` 同目录，`.gitignore` 已放行 `assets/**`） | 已完成 | 否 | closed（2026-12-11） |
 | D7 | `package.json` | 依赖 | P2 | TypeScript 锁在 5.9，因 `typescript-eslint@8` peer 上限 `<6.1` | 待 `typescript-eslint` 支持 TS 7 后升级 | 否 | open |
 | D8 | `SECURITY.md` §4 | 供应链 | P2 | 依赖许可证未自动化扫描（`image` / `zip` / `zstd` 等） | 先加 `cargo-deny` 的 `licenses` 检查，再加 `advisories` | 否 | open |
@@ -18,7 +18,7 @@
 | D11 | `src-tauri/src/versions.rs` | 容量 | — | 保留策略已于 2026-12-11 按用户口径重定：≤1h 只留最新 / ≤1d 每小时 1 / ≤7d 每天 1 / 更早每周 1 且最多 3 个（跨度 ≤4 周），pin 版不清理；云端周文件同口径最多 3 个 | 已实现并有单测（`versions_tests.rs` / `history.rs`） | 是 | closed（2026-12-11） |
 | D13 | `src/lib/ui/milkdown-underline.ts` | 格式约定 | P3 | 下划线没有 Markdown 标准语法，用 CommonMark 允许的内联 HTML `<u>…</u>`（GitHub / Obsidian / Typora 都能渲染）。代价：换成不渲染内联 HTML 的解析器时，会看到字面量 `<u>` | 若将来必须只用纯 Markdown 语法，再考虑自建 `++x++` 语法或砍掉下划线；当前选择以「文件仍是纯文本、换编辑器不丢内容」为优先 | 是（正文出现少量 HTML 标签） | closed（2026-12-11，方案已定并实现往返序列化） |
 | D14 | `src/lib/ui/milkdown-zh.ts` | 设计决策 | — | 表格与数学公式的可视化入口已按设计去掉（`CrepeFeature.Table` / `Latex` = false），**这不是债**——见下方「设计决策」节 | 无（明确不做，不再列入待修） | 是 | by design（2026-12-12，用户确认为产品设计） |
-| D12 | `src-tauri/Cargo.toml` | 未实现 | P3 | 二期能力（LLM、WebDAV）未接入，`reqwest` 未加入依赖 | 二期接入时再加，避免现在拖慢冷编译 | 是（新增能力） | open |
+| D12 | `src-tauri/Cargo.toml` | 未实现 | P3 | LLM 已于 2026-12-13 接入（`reqwest` 0.12 + `llm.rs`）；**WebDAV 同步仍未做** | WebDAV 真要做时再评估：现有 iCloud 方案已满足单人自用，加同步源会把冲突处理翻倍 | 是（新增能力） | open（仅剩 WebDAV） |
 
 ## 已清偿
 
@@ -48,13 +48,23 @@
 | 正文字体只作用于日记正文（`--content-font`），界面回归系统字体 | 2026-12-12 |
 | 列表圆点/序号改为跟随正文前景色 | 2026-12-12 |
 | banner 右上角显示版本号（构建期注入） | 2026-12-12 |
+| 版本内容从 SQLite BLOB 迁到 `~/.viviDiary/versions/<sha>.zst` 文件 | 2026-12-13 |
+| 自动保存改为「失焦立刻 + 60 秒硬期限」，不再是 800ms 停顿防抖 | 2026-12-13 |
+| 版本快照粒度改为每小时（有更新才留，同一小时只留最新） | 2026-12-13 |
+| LLM 起标题接通（`llm.rs` + `commands_ai.rs` + 设置三项 + 魔术棒） | 2026-12-13 |
+| 关闭 Crepe 浮动格式栏（选中文字不再弹气泡） | 2026-12-13 |
+| 设置面板去掉亮/暗选择、删掉导入字体、字体并排一行、「根目录」改称「日记目录」 | 2026-12-13 |
 
 ## 设计决策（明确不做，不是技术债）
 
 | 事项 | 决定 | 理由 | 日期 |
 |---|---|---|---|
 | 表格不提供可视化入口 | 格式栏与 `/` 菜单都不出现表格按钮，`CrepeFeature.Table` 保持 `false`；需要表格时直接编辑 Markdown 源码写 `\| 列 1 \| 列 2 \|` | 这是用户确认的产品设计（不是欠账）：日记里表格是低频需求，而可视化表格会带来增行、增列、删单元格一整套按钮，把格式栏撑成两行；源码写表格依旧是纯文本，任何编辑器都能打开。GFM 表格 schema 一直保留，已有表格照常渲染、往返不丢内容 | 2026-12-12（原登记为 D14） |
-| 不做删除二次确认 | 保存不再比较「删了多少」，`allow_shrink` / `shrink_blocked` 一并删除 | 用户明确要求「删就删」：写作过程被打断的代价大于误删风险，而误删有分钟级快照 + 云端周版本可回退，回退前还会再拍一张快照。真要防手抖靠「回退」而不是「你确定吗」 | 2026-12-12 |
+| 不做删除二次确认 | 保存不再比较「删了多少」，`allow_shrink` / `shrink_blocked` 一并删除 | 用户明确要求「删就删」：写作过程被打断的代价大于误删风险，而误删有小时级快照 + 云端周版本可回退，回退前还会再拍一张快照。真要防手抖靠「回退」而不是「你确定吗」 | 2026-12-12 |
+| 选中文字不弹浮动格式栏 | `CrepeFeature.Toolbar = false`，格式只能从底部格式栏点 | 两套格式入口功能重复，气泡还遮挡正文；日记正文以段落为主，选中只为了加粗/斜体，底部栏离拇指更近也更好点 | 2026-12-13 |
+| 标题阶梯用 px 加法而不是 em 乘法 | H5 基准+2 → H1 基准+10，相邻恒定差 2px | 用户要求「依次大 2px」。em 会让差值随字号浮动（16px 时差 4–6px，20px 时差 5–7.5px），肉眼看得出不均匀 | 2026-12-13 |
+| LLM 密钥存 `settings.json`（明文 + 600）而不是 Keychain | 写盘后 chmod 600 | Keychain 会因签名变化反复弹授权框，而这台机器单人自用。代价已在 `SECURITY.md` §5 写明：同用户身份的程序能读到它。要更强隔离再换 Keychain，那时要一并解签名问题 | 2026-12-13 |
+| 不支持导入字体文件 | 设置面板只列系统已装字体 | 导入要注册（`@font-face` 注入）、要跟设置持久化、要处理版权，而系统里中文字体本来就够用；这是唯一一条「用户提供的文件名参与路径拼接」的入口，删掉后攻击面也小一圈 | 2026-12-13 |
 
 ## 未覆盖项
 

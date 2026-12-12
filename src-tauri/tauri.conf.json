@@ -14,9 +14,9 @@
       {
         "label": "main",
         "title": "viviDiary",
-        "width": 1200,
+        "width": 1000,
         "height": 800,
-        "minWidth": 900,
+        "minWidth": 1000,
         "minHeight": 600,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,

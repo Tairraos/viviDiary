@@ -23,7 +23,6 @@ export const api = {
   saveSettings: (next: Settings) => invoke<Settings>('save_settings', { next }),
   pickRootFolder: () => invoke<Settings | null>('pick_root_folder'),
   listFonts: () => invoke<FontCatalog>('list_fonts'),
-  importFontFile: () => invoke<string | null>('import_font_file'),
 
   // 日记
   listEntries: () => invoke<EntryList>('list_entries'),
@@ -36,6 +35,9 @@ export const api = {
   deleteEntry: (id: string) => invoke<void>('delete_entry', { id }),
   searchEntries: (query: string, limit?: number) =>
     invoke<SearchHit[]>('search_entries', { query, limit }),
+
+  /** 用一篇正文换一个标题（需要先在设置里配好 LLM） */
+  suggestTitle: (body: string) => invoke<string>('suggest_title', { body }),
 
   // 附件
   attachPaths: (id: string, paths: string[]) => invoke<AttachResult>('attach_paths', { id, paths }),

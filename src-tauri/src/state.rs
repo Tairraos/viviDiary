@@ -41,6 +41,13 @@ impl AppState {
         let settings = Settings::load(&current);
         let index = Index::open(&support.join("index.db"))?;
 
+        // 0.1.12 及更早把版本内容压在 SQLite 里，这里搬成 `~/.viviDiary/versions` 下的文件。
+        // 失败只记日志：正文和历史元数据都在，下次启动会再试一次。
+        let blobs = crate::versions::blob_dir(&config);
+        if let Err(e) = crate::versions::migrate_blobs(index.conn(), &blobs) {
+            eprintln!("[viviDiary] 版本内容迁移失败，下次启动重试：{e}");
+        }
+
         if let Some(dir) = settings.root_dir.clone() {
             let root = PathBuf::from(dir);
             if root.is_dir() {

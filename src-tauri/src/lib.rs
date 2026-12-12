@@ -1,6 +1,8 @@
 //! viviDiary 后端入口。依赖方向固定：命令层 → 数据层（fs / entry / image / attachment / index / versions / history / pending）。
 
+pub mod archive;
 pub mod attachment;
+pub mod commands_ai;
 pub mod commands_entry;
 pub mod commands_entry_date;
 pub mod commands_history;
@@ -15,6 +17,7 @@ pub mod fs;
 pub mod history;
 pub mod image;
 pub mod index;
+pub mod llm;
 pub mod pending;
 pub mod settings;
 pub mod state;
@@ -132,7 +135,7 @@ pub fn run() {
             commands_settings::save_settings,
             commands_settings::pick_root_folder,
             commands_settings::list_fonts,
-            commands_settings::import_font_file,
+            commands_ai::suggest_title,
             commands_entry::list_entries,
             commands_entry::load_entry,
             commands_entry::create_entry,

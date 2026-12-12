@@ -6,8 +6,8 @@ import { AUTOSAVE_MS, SESSION_IDLE_MS, SNAPSHOT_INTERVAL_MS } from '../config/co
 import * as entriesApi from '../service/entries'
 import * as versionsApi from '../service/versions'
 import { toAppError, type Attachment, type Entry, type EntryMeta } from '../types/models'
-import * as attach from './attachments'
 import * as ops from './entry-ops'
+import * as titleAi from './title-ai'
 import { createExternalWatcher } from './external-watch'
 import { history } from './history.svelte'
 import { toasts } from './toasts.svelte'
@@ -34,6 +34,8 @@ export class Workspace {
   missingDate = $state<string | null>(null)
 
   mode = $state<EditorMode>('wysiwyg')
+  /** AI 正在起标题：按钮转圈、别让人连点 */
+  aiBusy = $state(false)
   dirty = $state(false)
   saving = $state(false)
   lastSaved = $state('')
@@ -131,8 +133,14 @@ export class Workspace {
     this.#armSnapshot()
   }
 
+  /**
+   * 60 秒硬期限，不从「最后一次按键」重新计时。
+   *
+   * 重置式防抖在连续打字时永远不会触发——用户可能连写十分钟一个字都没落盘。
+   * 失焦立刻保存由编辑器的 `onfocusout` 调 `flushNow()` 保证，两者是叠加关系。
+   */
   #armAutosave() {
-    if (this.#saveTimer !== null) window.clearTimeout(this.#saveTimer)
+    if (this.#saveTimer !== null) return
     this.#saveTimer = window.setTimeout(() => {
       this.#saveTimer = null
       void this.flush()
@@ -148,7 +156,7 @@ export class Workspace {
   }
 
   /**
-   * 编辑期间每 2 分钟自动备份一份。
+   * 编辑期间每小时自动备份一份（有更新才留，同一小时只留最新）。
    * 必须是「重复触发」的定时器而不是每次输入重置的超时——否则连续打字时永远不会备份。
    */
   #armSnapshot() {
@@ -166,6 +174,16 @@ export class Workspace {
     if (this.#snapshotTimer === null) return
     window.clearInterval(this.#snapshotTimer)
     this.#snapshotTimer = null
+  }
+
+  /** 借 AI 起标题；正文来自内存（可能还没落盘） */
+  suggestTitle() {
+    return titleAi.suggestTitle(this)
+  }
+
+  /** 外部改过标题/正文之后，统一从这里标记脏（不绕过计时器的唯一入口） */
+  markDirty() {
+    this.#touch()
   }
 
   async flush() {
@@ -195,7 +213,7 @@ export class Workspace {
 
   /** Cmd+S：草稿没有日期，存不了，得给个说法，不能装作存过了 */
   saveNow() {
-    if (this.draft) return void toasts.warn('日期未知，先在格式栏右侧定下日期才能保存')
+    if (this.draft) return void toasts.warn('日期未知，先在标题行右侧定下日期才能保存')
     void this.flush()
   }
 
@@ -253,26 +271,6 @@ export class Workspace {
   updateAttachments(next: Attachment[]) {
     if (!this.active) return
     this.active = { ...this.active, attachments: next }
-  }
-
-  attachPaths(paths: string[]) {
-    return attach.attachPaths(this, paths)
-  }
-
-  attachPick() {
-    return attach.attachPick(this)
-  }
-
-  attachBlobs(blobs: Blob[]) {
-    return attach.attachBlobs(this, blobs)
-  }
-
-  removeAttachment(file: string) {
-    return attach.removeAttachment(this, file)
-  }
-
-  reorderAttachments(order: string[]) {
-    return attach.reorder(this, order)
   }
 
   startWatching() {

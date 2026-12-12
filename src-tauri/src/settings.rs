@@ -30,6 +30,20 @@ pub struct Settings {
     pub never_remind_download: bool,
     /// light | dark（用户切换后记住上次的选择）
     pub theme: String,
+    /// LLM 起标题：OpenAI 兼容接口的根地址，形如 `https://api.openai.com/v1`
+    pub llm_base_url: String,
+    /// API Key。只存在本机 `~/.viviDiary/settings.json`（文件权限 600），绝不进云盘
+    pub llm_api_key: String,
+    /// 模型名，如 `gpt-4o-mini`、`deepseek-chat`
+    pub llm_model: String,
+}
+
+/// 三个字段齐了才算配好；缺一个就当没配，界面上不出现魔术棒
+#[derive(Debug, Clone)]
+pub struct LlmConfig {
+    pub base_url: String,
+    pub api_key: String,
+    pub model: String,
 }
 
 impl Default for Settings {
@@ -44,6 +58,9 @@ impl Default for Settings {
             view_mode: "tree".into(),
             never_remind_download: false,
             theme: "light".into(),
+            llm_base_url: String::new(),
+            llm_api_key: String::new(),
+            llm_model: String::new(),
         }
     }
 }
@@ -59,7 +76,14 @@ impl Settings {
 
     pub fn save(&self, path: &Path) -> Result<()> {
         let text = serde_json::to_string_pretty(self)?;
-        crate::fs::atomic_write(path, text.as_bytes())
+        crate::fs::atomic_write(path, text.as_bytes())?;
+        // 里面有 LLM 密钥，只给本人读写
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+        Ok(())
     }
 
     /// 越界值一律夹回合法区间，避免手改 settings.json 把界面搞崩。
@@ -78,7 +102,26 @@ impl Settings {
         if !matches!(self.theme.as_str(), "light" | "dark") {
             self.theme = "light".into();
         }
+        self.llm_base_url = self.llm_base_url.trim().to_string();
+        self.llm_api_key = self.llm_api_key.trim().to_string();
+        self.llm_model = self.llm_model.trim().to_string();
         self
+    }
+
+    /// 配好的 LLM；没配全就返回 None
+    pub fn llm(&self) -> Option<LlmConfig> {
+        if self.llm_base_url.is_empty() || self.llm_api_key.is_empty() || self.llm_model.is_empty() {
+            return None;
+        }
+        Some(LlmConfig {
+            base_url: self.llm_base_url.clone(),
+            api_key: self.llm_api_key.clone(),
+            model: self.llm_model.clone(),
+        })
+    }
+
+    pub fn llm_ready(&self) -> bool {
+        self.llm().is_some()
     }
 
     pub fn root(&self) -> Result<PathBuf> {
@@ -98,51 +141,6 @@ impl Settings {
 /// 索引库与导入字体仍留在 Application Support（那是缓存性质，不该混进家目录配置里）。
 pub fn config_dir(home: &Path) -> PathBuf {
     home.join(".viviDiary")
-}
-
-/// 导入字体：复制进 App Support/fonts，按扩展名白名单过滤。
-pub fn font_dir(support: &Path) -> PathBuf {
-    support.join("fonts")
-}
-
-pub fn import_font(support: &Path, src: &Path) -> Result<String> {
-    let ext = src
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-    if !matches!(ext.as_str(), "ttf" | "otf" | "woff2") {
-        return Err(AppError::Invalid(format!("不支持的字体格式：{ext}")));
-    }
-    let dir = font_dir(support);
-    crate::fs::ensure_dir(&dir)?;
-    let name = src
-        .file_name()
-        .ok_or_else(|| AppError::Invalid("字体文件没有文件名".into()))?;
-    let dest = dir.join(name);
-    let bytes = std::fs::read(src).map_err(|e| AppError::io("读取字体失败", e))?;
-    crate::fs::atomic_write(&dest, &bytes)?;
-    Ok(dest.to_string_lossy().to_string())
-}
-
-pub fn list_imported_fonts(support: &Path) -> Vec<String> {
-    let dir = font_dir(support);
-    let mut out: Vec<String> = std::fs::read_dir(dir)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
-                .filter(|p| {
-                    p.extension()
-                        .and_then(|e| e.to_str())
-                        .map(|e| matches!(e.to_lowercase().as_str(), "ttf" | "otf" | "woff2"))
-                        .unwrap_or(false)
-                })
-                .map(|p| p.to_string_lossy().to_string())
-                .collect()
-        })
-        .unwrap_or_default();
-    out.sort();
-    out
 }
 
 #[cfg(test)]

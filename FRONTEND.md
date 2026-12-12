@@ -15,6 +15,7 @@
 | 未下载文件计数、启动弹窗、下载复查 | `runtime/pending.svelte.ts` | 下载是异步的，复查节奏集中在一处 |
 | 窗口显示（首屏就绪后再 show） | `runtime/window.ts` | 与 Tauri 窗口打交道的唯一一处 |
 | 提示条 | `runtime/toasts.svelte.ts` | 全局单例 |
+| AI 起标题的请求与忙碌标记 | `runtime/title-ai.ts`（`aiBusy` 字段在 Workspace 上） | 它需要网络、会失败、有忙闲；Workspace 只想知道「标题该改成什么」 |
 | 侧栏折叠、lightbox 下标、面板开关 | 组件内 `$state` | 纯 UI 局部状态，不进 store |
 
 **硬规矩**：一个状态只在一个地方被写。组件通过 store 的方法改状态，不直接给 store 的字段赋值（`settings.panelOpen = true` 这类开关字段除外——它没有不变量）。
@@ -49,6 +50,7 @@ types/     models.ts / date.ts           模型与纯函数
 - **重建键**：`${activeId}:${mode}`。换日记或切换所见即所得/源码时整体重建，不做增量 patch——增量同步两个编辑器的光标与选区是纯亏本生意。
 - 单一真源是 `workspace.body`。Crepe 的 `markdownUpdated` 回写 body；它自己因程序化写入触发时不回传（`silent` 标记）。
 - 关掉 `ImageBlock` 特性：正文不允许插图（验收 V7）。粘贴图片在外层 `onpaste` 里拦截成附件。
+- 关掉 **`Toolbar`** 特性：Crepe 默认会在选中文字时弹一个气泡格式栏，和底部格式栏重复，而且会盖住正文。关掉之后选区变化只影响格式栏按钮的高亮（靠 `selectionchange` 重算），**格式只能从格式栏点**。
 - 关掉 `Table` / `Latex` 特性：可视化入口一律不提供（设计如此，见 `docs/exec-plans/tech-debt-tracker.md` 的「设计决策」）。GFM 表格 schema 仍在 preset 里，已有表格照常渲染与往返。
 - 主题：`frame.css` 的结构 + `ui/milkdown-theme.css` 用 `!important` 覆盖调色板。覆盖必须带注释说明为什么用 `!important`（Crepe 把变量定义在 `.milkdown` 自身上，父级继承压不过）。
 
@@ -77,7 +79,11 @@ types/     models.ts / date.ts           模型与纯函数
 - **字体作用域靠两个变量分开**：`--content-font` / `--content-code` 只被 `milkdown-theme.css` 映射到 `--crepe-font-*` 和源码模式的等宽字；`--font-body` / `--font-code` 留在 `app.css` 里固定为系统字体栈，界面一律不跟随用户选的字体。Crepe 把 `--crepe-font-*` 定义在 `.milkdown` 自身，所以映射必须带 `!important`。
 - **字号只动一个变量**：级别换算成 px 写进 `--font-size-base`，Crepe 的标题/代码/引用都按基准算 em，一处改动全篇等比缩放；`FONT_SIZES` 与 `sizeOfLevel()` 在 `config/constants.ts`，越界由 `clampFontLevel()` 夹回。
 - 字体清单来自后端 `list_fonts`（CoreText 枚举 + 字形探针），`settings.allFonts` 会把**当前正文字体**顶到第一位——用户换到没装这个字体的机器时，下拉框不能静默跳到别的选项。
-- 列表的圆点与序号在 Crepe 里取 `--crepe-color-outline`（描边那档浅灰），所以要在 `milkdown-theme.css` 里显式改成 `--fg`，否则正文里像一排未激活的控件。
+- 列表的圆点与序号在 Crepe 里取 `--crepe-color-outline`（描边那档浅灰），所以要在 `milkdown-theme.css` 里显式改成 `--fg`，否则正文里像一排未激活的控件。列表项内部 `gap` 也从 Crepe 的 10px 压到 4px——圆点和文字之间空 10px 看着像两栏。
+- **标题阶梯用 px 加法覆盖 Crepe 的 em 默认值**：`h5 = calc(var(--font-size-base) + 2px)`、h4 +4、h3 +6、h2 +8、h1 +10。Crepe 的 reset 给的是 `2.625em / 2.25em / 2em / 1.75em / 1.5em`，相邻差值是 0.375/0.25/0.25/0.25em，换算成 px 随字号浮动（16px 差 4–6px，20px 差 5–7.5px），用户要求「依次大 2px」就必须改成 px。
+- **标题输入框固定 18px**（在 `Editor.svelte` 的 `.title`）：它等于第 3 级字号下的 H5，但它是**界面元素**，不是文档里的 H5，所以不跟 `--font-size-base` 走。
+- **日期框在标题行右侧，历史按钮左边**（`ui/DateField.svelte`）：它是日记 id 的一部分，不是「这段文字的格式」，放格式栏里会让人以为在改格式。
+- **魔术棒固定在格式栏最右**，不参与 `overflow-x` 滚动；`settings.llmReady`（三项都非空）为假时整个按钮不渲染。点了写 `workspace.title` + `markDirty()`，落盘仍走统一的自动保存。
 
 ## 5.1 Cmd+A 为什么要自己实现
 
@@ -119,10 +125,10 @@ id 形如 `2026-12-12-01`，文件在 `entries/<年>/<id>.md`，附件目录 `en
 
 | 动作 | 时机 | 实现位置 |
 |---|---|---|
-| 落盘 | 编辑停顿 800ms | `workspace.#armAutosave` |
-| 强制落盘 | 切日记 / 失焦 / `Cmd+S` | `workspace.flushNow` / `endSession` |
-| 版本快照 | 编辑中每 2 分钟（`setInterval`，连续打字不漏） | `workspace.#armSnapshot` |
-| 版本快照 | 会话结束（空闲 5 分钟 / 切走 / 失焦） | `workspace.endSession` |
+| 落盘 | 脏了之后 **60 秒硬期限**（不从最后一次按键重新计时，连续打字也一定有落盘） | `workspace.#armAutosave` |
+| 强制落盘 | 编辑区**失焦**（`Editor.svelte` 的 `onfocusout` → `flushNow`）/ 切日记 / `Cmd+S` / 关窗 | `workspace.flushNow` / `endSession` |
+| 版本快照 | 编辑中**每小时**（`setInterval`，连续打字不漏；有更新才留，同一小时只留最新） | `workspace.#armSnapshot` |
+| 版本快照 | 会话结束（空闲 5 分钟 / 切走 / 关窗） | `workspace.endSession` |
 | 外部改动检查 | 每 25 秒查一次 mtime | `runtime/external-watch.ts`（自己落盘后要 `watchFrom` 挪基准点，否则下一次检查会把自己的写入当成外部改动） |
 | 草稿 | 不排任何定时器 | `workspace.#touch` 里 `if (!this.activeId) return` |
 | 未下载复查 | 下载后每 4 秒扫一次，最多 20 轮 | `pending.#watchDownloads` |

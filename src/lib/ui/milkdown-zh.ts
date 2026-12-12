@@ -14,8 +14,11 @@ type BlockEditConfig = NonNullable<FeatureConfigs[CrepeFeature.BlockEdit]>
  * - ImageBlock 关：正文不允许插图（验收 V7），粘贴图片在外层转附件。
  * - Table 关：产品上不要表格（工具栏也不给插入入口）。
  * - LaTeX 关：不要数学公式（`/` 弹窗里那一项也随之消失）。
+ * - Toolbar 关：选中文字不再弹气泡工具栏。格式全在编辑器上方那条固定工具栏里，
+ *   一选字就在光标旁边冒出一排按钮，会盖住正在读的那几行。
  */
 export const CREPE_FEATURES: NonNullable<CrepeConfig['features']> = {
+  [CrepeFeature.Toolbar]: false,
   [CrepeFeature.ImageBlock]: false,
   [CrepeFeature.Table]: false,
   [CrepeFeature.Latex]: false,

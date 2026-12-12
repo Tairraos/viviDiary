@@ -1,6 +1,6 @@
 // 设置与外观：字体、字号、根目录。改完立刻生效，不需要重启。
 
-import { api, fileUrl } from '../repo/ipc'
+import { api } from '../repo/ipc'
 import {
   DEFAULT_SETTINGS,
   fontStack,
@@ -17,7 +17,7 @@ import { toasts } from './toasts.svelte'
 
 class SettingsStore {
   value = $state<Settings>({ ...DEFAULT_SETTINGS })
-  fonts = $state<FontCatalog>({ system: [], imported: [] })
+  fonts = $state<FontCatalog>({ system: [] })
   loaded = $state(false)
   panelOpen = $state(false)
 
@@ -85,20 +85,6 @@ class SettingsStore {
     }
   }
 
-  async importFont(): Promise<boolean> {
-    try {
-      const path = await api.importFontFile()
-      if (!path) return false
-      this.fonts = await api.listFonts()
-      this.apply()
-      toasts.ok('字体已导入')
-      return true
-    } catch (e) {
-      toasts.error(toAppError(e).message)
-      return false
-    }
-  }
-
   /**
    * 外观变量。
    *
@@ -115,7 +101,6 @@ class SettingsStore {
     root.style.setProperty('--font-size-base', `${px}px`)
     root.style.setProperty('--line-height', String(LINE_HEIGHT))
     root.style.setProperty('--sidebar-width', `${this.value.sidebar_width}px`)
-    this.injectFontFaces()
   }
 
   /** 字号级别（1–5），第 3 级为默认 */
@@ -155,46 +140,20 @@ class SettingsStore {
     document.documentElement.dataset.theme = this.value.theme
   }
 
-  /** 导入的字体按文件名注册成 @font-face，选择框里就能按名字选到 */
-  #injected = ''
-
-  injectFontFaces() {
-    const rules = this.fonts.imported
-      .map((path) => {
-        const name =
-          path
-            .split('/')
-            .pop()
-            ?.replace(/\.(ttf|otf|woff2)$/i, '') ?? 'Imported'
-        return `@font-face{font-family:'${name}';src:url('${fileUrl(path)}')}`
-      })
-      .join('\n')
-    if (rules === this.#injected) return
-    this.#injected = rules
-    let el = document.getElementById('vd-fonts') as HTMLStyleElement | null
-    if (!el) {
-      el = document.createElement('style')
-      el.id = 'vd-fonts'
-      document.head.appendChild(el)
-    }
-    el.textContent = rules
-  }
-
-  /** 下拉框选项：系统里的中文字体 + 导入的字体。
-   *  当前正文排在第一位——用户把字体换成本机没装的（或换了机器），
+  /** 下拉框选项：系统里装的中文字体。
+   *  当前正文排在第一位——用户换成本机没装的字体（或换了机器）时，
    *  选项里必须还能看到当前值，否则 select 会静默跳到第一个选项。 */
   get allFonts(): string[] {
-    const imported = this.fonts.imported.map(
-      (p) =>
-        p
-          .split('/')
-          .pop()
-          ?.replace(/\.(ttf|otf|woff2)$/i, '') ?? '',
-    )
-    const list = [...new Set([...this.fonts.system, ...imported.filter(Boolean)])]
+    const list = [...new Set(this.fonts.system)]
     const current = this.value.body_font
     if (current && !list.includes(current)) return [current, ...list]
     return list
+  }
+
+  /** LLM 三项都填了才算配好；格式栏据此决定要不要出魔术棒 */
+  get llmReady(): boolean {
+    const v = this.value
+    return !!(v.llm_base_url.trim() && v.llm_api_key.trim() && v.llm_model.trim())
   }
 }
 

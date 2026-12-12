@@ -98,7 +98,7 @@ export async function newEntry(ws: WS) {
  * 日期未知的草稿。
  *
  * 没有日期就没有 id，没有 id 就没有文件——所以它永远不会被自动保存碰到，
- * 只有在格式栏右侧定下日期时才会真正落盘。
+ * 只有在标题行右侧定下日期时才会真正落盘。
  */
 export async function newDraft(ws: WS) {
   await ws.endSession()

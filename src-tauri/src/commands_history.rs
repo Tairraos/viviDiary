@@ -50,7 +50,8 @@ pub async fn restore_cloud_version(
     let text = history::read(&root, &id, &week)?;
 
     if let Ok(current) = std::fs::read_to_string(entry::entry_path(&root, &id)?) {
-        state.with_index(|index| versions::snapshot(index.conn(), &id, &current))?;
+        let blobs = versions::blob_dir(&state.config);
+        state.with_index(|index| versions::snapshot(index.conn(), &blobs, &id, &current))?;
     }
 
     let mut restored = entry::parse(&text)?;

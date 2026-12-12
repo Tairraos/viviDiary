@@ -26,7 +26,7 @@ viviDiary：单人自用的 macOS Markdown 日记应用。日记是**纯文件**
 - 单文件 ≤300 行
 - 日记写入必须原子：写临时文件 → fsync → rename
 - 日记正文禁止图片/视频；媒体只能进 `attachments`
-- `index.db` 与版本库不得出现在日记根目录（iCloud 目录）内
+- `index.db` 与本地版本内容（`~/.viviDiary/versions`）不得出现在日记目录（iCloud）内
 
 ## 常用命令
 
@@ -36,7 +36,7 @@ pnpm build          # 前端构建
 pnpm check          # svelte-check 类型检查
 pnpm lint           # eslint
 pnpm test           # 结构门禁 + 前端单测
-cd src-tauri && cargo test   # Rust 单测（29 个，覆盖 V1–V4/V6/V7）
+cd src-tauri && cargo test   # Rust 单测（55 个，覆盖 V1–V4/V6/V7/V8/V10/V12/V13）
 pnpm arch           # 只跑结构门禁
 pnpm guard:version  # 三处版本号一致性
 pnpm release:local  # 升版本 + 构建 .app → release/
@@ -50,12 +50,13 @@ pnpm clean:all      # 全量清理（会触发重新编译）
 | `src/lib/types/` | 模型（`models.ts`）与纯函数（`date.ts`：日历格、日期树、片段切分） |
 | `src/lib/config/` | 常量与默认值（8 个时序参数、字体栈） |
 | `src/lib/repo/` | `ipc.ts`：唯一的 `invoke` 调用点 |
-| `src/lib/service/` | 无状态用例：entries / media / versions |
-| `src/lib/runtime/` | runes 单例 store + 时序（自动保存、版本触发、外部改动轮询、文件拖放）；`entry-ops.ts` 管「哪一天」的规则 |
+| `src/lib/service/` | 无状态用例：entries / media / versions / ai |
+| `src/lib/runtime/` | runes 单例 store + 时序（60 秒自动保存、小时快照、外部改动轮询、文件拖放）；`entry-ops.ts` 管「哪一天」的规则，`title-ai.ts` 管 AI 起标题 |
 | `src/lib/ui/` | Svelte 组件：侧栏三视图、Milkdown 编辑器、附件栏、弹层 |
-| `src-tauri/src/` | Rust：`fs` `entry` `text` `image` `attachment` `index` `versions` `settings` `state` `fonts` + 按域拆分的命令模块 |
+| `src-tauri/src/` | Rust：`fs` `entry` `text` `image` `attachment` `index` `versions` `archive` `history` `pending` `llm` `settings` `state` `fonts` + 按域拆分的命令模块（含 `commands_ai`） |
 | `scripts/` | 门禁与发布脚本 |
 | `docs/` | 记录系统（需求、设计、计划、CI 决定） |
+| `~/.viviDiary/` | 本机私有数据：`settings.json`（600）、`versions/<sha>.zst`（历史内容）；**不进仓库、不进 iCloud** |
 
 ## 工作方式
 

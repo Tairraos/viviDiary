@@ -1,15 +1,15 @@
-//! 设置相关命令：读写设置、选择根目录、导入字体。
+//! 设置相关命令：读写设置、选择日记目录、列可选字体。
 
 use crate::error::{AppError, Result};
-use crate::settings::{self, Settings};
+use crate::settings::Settings;
 use crate::state::{allow_scope, init_root, AppState};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+/// 下拉框的选项：本机装了哪些中文字体（0.1.13 起不再支持导入字体文件）
 #[derive(serde::Serialize)]
 pub struct FontCatalog {
     pub system: Vec<String>,
-    pub imported: Vec<String>,
 }
 
 #[tauri::command]
@@ -54,43 +54,17 @@ pub async fn pick_root_folder(
 }
 
 /// 下拉框的选项来源：系统里装了什么就给什么（`fonts::installed_chinese_families`
-/// 走 CoreText，含用户自己装的中文字体），再加上导入到 App Support 的字体文件。
+/// 走 CoreText，含用户自己装的中文字体）。
 #[tauri::command]
-pub async fn list_fonts(state: State<'_, AppState>) -> Result<FontCatalog> {
+pub async fn list_fonts(_state: State<'_, AppState>) -> Result<FontCatalog> {
     let installed = crate::fonts::installed_chinese_families();
     let system: Vec<String> = if installed.is_empty() {
-        crate::fonts::FALLBACK_FONTS.iter().map(|s| s.to_string()).collect()
+        crate::fonts::FALLBACK_FONTS
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
     } else {
         installed.to_vec()
     };
-    Ok(FontCatalog {
-        system,
-        imported: settings::list_imported_fonts(&state.support),
-    })
-}
-
-/// 导入字体文件：复制进 App Support/fonts，返回落盘路径。
-#[tauri::command]
-pub async fn import_font_file(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<Option<String>> {
-    let handle = app.clone();
-    let picked = tauri::async_runtime::spawn_blocking(move || {
-        handle
-            .dialog()
-            .file()
-            .add_filter("字体", &["ttf", "otf", "woff2"])
-            .blocking_pick_file()
-    })
-    .await
-    .map_err(|e| AppError::Invalid(format!("文件选择器异常：{e}")))?;
-
-    let Some(file_path) = picked else {
-        return Ok(None);
-    };
-    let path = file_path
-        .into_path()
-        .map_err(|e| AppError::Invalid(format!("文件路径无效：{e}")))?;
-    Ok(Some(settings::import_font(&state.support, &path)?))
+    Ok(FontCatalog { system })
 }

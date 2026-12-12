@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settings } from '../runtime/settings.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
+  import LlmSection from './LlmSection.svelte'
   import MaintenanceSection from './MaintenanceSection.svelte'
 
   let busy = $state(false)
@@ -27,7 +28,7 @@
     </header>
 
     <section>
-      <span class="lbl">根目录</span>
+      <span class="lbl">日记目录</span>
       <span class="path">{settings.value.root_dir ?? '未选择'}</span>
       <button class="act" onclick={pickRoot} disabled={busy}>
         {busy ? '选择中…' : '更换'}
@@ -35,46 +36,31 @@
     </section>
 
     <section class="col">
-      <div class="row">
-        <span>配色</span>
-        <div class="seg">
-          <button
-            class:on={settings.value.theme === 'light'}
-            onclick={() => settings.setTheme('light')}
+      <!-- 正文字体与等宽字体并排：它们是同一件事（「日记排版」）的两个侧面 -->
+      <div class="row fonts">
+        <span>字体</span>
+        <label class="pair">
+          <span>正文</span>
+          <select
+            value={settings.value.body_font}
+            onchange={(e) => settings.patch({ body_font: e.currentTarget.value })}
           >
-            亮色
-          </button>
-          <button
-            class:on={settings.value.theme === 'dark'}
-            onclick={() => settings.setTheme('dark')}
+            {#each settings.allFonts as font (font)}
+              <option value={font}>{font}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="pair">
+          <span>等宽</span>
+          <select
+            value={settings.value.code_font}
+            onchange={(e) => settings.patch({ code_font: e.currentTarget.value })}
           >
-            暗色
-          </button>
-        </div>
-      </div>
-
-      <div class="row">
-        <span>正文字体</span>
-        <select
-          value={settings.value.body_font}
-          onchange={(e) => settings.patch({ body_font: e.currentTarget.value })}
-        >
-          {#each settings.allFonts as font (font)}
-            <option value={font}>{font}</option>
-          {/each}
-        </select>
-      </div>
-
-      <div class="row">
-        <span>等宽字体</span>
-        <select
-          value={settings.value.code_font}
-          onchange={(e) => settings.patch({ code_font: e.currentTarget.value })}
-        >
-          {#each ['SF Mono', 'Menlo', 'Monaco', 'Courier New', ...settings.allFonts] as font (font)}
-            <option value={font}>{font}</option>
-          {/each}
-        </select>
+            {#each ['SF Mono', 'Menlo', 'Monaco', 'Courier New', ...settings.allFonts] as font (font)}
+              <option value={font}>{font}</option>
+            {/each}
+          </select>
+        </label>
       </div>
 
       <div class="row">
@@ -83,20 +69,18 @@
       </div>
 
       <p class="note">
-        字号分 5 级（第 3 级是默认的 16px），用编辑器上方格式栏的 A- / A+
-        调整；标题、代码、引用会一起缩放。侧栏与附件栏不跟随。
+        字号分 5 级（第 3 级是默认的 16px），用编辑器上方格式栏的 A- / A+ 调整；标题按「正文 +2 / +4
+        / +6 / +8 / +10」跟着走。侧栏与附件栏不跟随。 字体只列本机已安装的中文字体。
       </p>
-
-      <button class="act self" onclick={() => settings.importFont()} disabled={busy}>
-        导入字体文件（.ttf / .otf / .woff2）
-      </button>
     </section>
+
+    <LlmSection />
 
     <MaintenanceSection />
 
     <footer>
-      设置存在 <code>~/.viviDiary/settings.json</code>，不进云盘；索引与版本库在 Application
-      Support。
+      设置与历史版本在 <code>~/.viviDiary/</code>，不进云盘；全文索引在 Application
+      Support（可随时重建）。
     </footer>
   </div>
 </div>
@@ -174,26 +158,26 @@
     color: var(--muted);
   }
 
-  /* 亮/暗切换：两格分段控件，选中态靠明度差而不是靠颜色 */
-  .seg {
+  .fonts {
+    align-items: center;
+  }
+
+  .pair {
     display: flex;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 7px;
-    background: var(--bg);
-  }
-
-  .seg button {
-    padding: 3px 10px;
-    border-radius: 5px;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
     font-size: 11.5px;
-    color: var(--muted);
+    color: var(--faint);
   }
 
-  .seg button.on {
-    background: var(--panel);
-    color: var(--fg);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  .pair > span {
+    flex: none;
+  }
+
+  .pair select {
+    min-width: 0;
   }
 
   .row > span:first-child {
@@ -245,10 +229,6 @@
   .act:hover:not(:disabled) {
     border-color: var(--accent);
     color: var(--accent);
-  }
-
-  .self {
-    align-self: flex-start;
   }
 
   footer {
