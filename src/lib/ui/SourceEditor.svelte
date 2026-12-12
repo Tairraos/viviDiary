@@ -141,7 +141,7 @@
     resize: none;
     background: transparent;
     color: var(--fg);
-    font-family: var(--font-code);
+    font-family: var(--content-code);
     font-size: calc(var(--font-size-base) * 0.92);
     line-height: var(--line-height);
     tab-size: 2;

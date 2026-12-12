@@ -1,5 +1,6 @@
 <script lang="ts">
   import banner from '../../assets/banner@2x.png'
+  import { APP_VERSION_LABEL } from '../config/version.ts'
   import { search } from '../runtime/search.svelte.ts'
   import { settings } from '../runtime/settings.svelte.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
@@ -70,6 +71,7 @@
       draggable="false"
       data-tauri-drag-region
     />
+    <span class="ver" title="当前版本">{APP_VERSION_LABEL}</span>
   </div>
 
   <div class="modes">
@@ -163,15 +165,32 @@
   }
 
   .brand {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     padding: 0 12px 12px;
   }
 
   .banner {
     display: block;
+    flex: 0 1 auto;
     width: 200px;
+    max-width: 100%;
     height: auto;
     user-select: none;
     -webkit-user-drag: none;
+  }
+
+  /* 版本号贴在 banner 行的右上角：小、灰、不可选中，拖动窗口时不会被选中 */
+  .ver {
+    flex: none;
+    margin-top: 2px;
+    font-family: var(--font-code);
+    font-size: 9.5px;
+    color: var(--faint);
+    letter-spacing: 0.02em;
+    user-select: none;
+    cursor: default;
   }
 
   .modes {

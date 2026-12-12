@@ -71,10 +71,26 @@ types/     models.ts / date.ts           模型与纯函数
 - **两种编辑器各实现一份 `Formatter`**：`ui/milkdown-format.ts`（走 ProseMirror 命令）、`SourceEditor.svelte` 内部（直接改 Markdown 文本，`<u>`/`</u>` 也在这里配对）。
 - 工具栏按钮一律 `mousedown` 时 `preventDefault`：不这么做，点按钮会先让编辑器失焦、选区消失，格式就落空了。
 - 高亮靠 `document.selectionchange` 重算，不监听编辑器事件——两种编辑器都会触发它，工具栏不该知道现在是谁。
-- **字号 A- / A+ 与字体下拉框不走这张注册表**：它们改的是「这屏内容怎么显示」，属于全局设置而非文档格式，所以直接调 `settings.shrinkFont()/enlargeFont()/setBodyFont()`——换了编辑器、切了日记，字号和字体都该保持不变。
-- **5 级字号只动一个变量**：`settings.apply()` 把级别换算成 px 写进 `--font-size-base` 与 `--crepe-base-font-size`，Crepe 的标题/代码/引用都是按基准算 em，所以一处改动全篇等比缩放；`FONT_SIZES` 与 `sizeOfLevel()` 在 `config/constants.ts`，越界由 `clampFontLevel()` 夹回。
+- **字号 A- / A+ 不走这张注册表**：它改的是「这屏内容多大」，属于全局设置而非文档格式，所以直接调 `settings.shrinkFont()/enlargeFont()`——换了编辑器、切了日记，字号都该保持不变。正文字体同理，但它只在设置面板里改，格式栏不再放下拉框。
+- **字体作用域靠两个变量分开**：`--content-font` / `--content-code` 只被 `milkdown-theme.css` 映射到 `--crepe-font-*` 和源码模式的等宽字；`--font-body` / `--font-code` 留在 `app.css` 里固定为系统字体栈，界面一律不跟随用户选的字体。Crepe 把 `--crepe-font-*` 定义在 `.milkdown` 自身，所以映射必须带 `!important`。
+- **字号只动一个变量**：级别换算成 px 写进 `--font-size-base`，Crepe 的标题/代码/引用都按基准算 em，一处改动全篇等比缩放；`FONT_SIZES` 与 `sizeOfLevel()` 在 `config/constants.ts`，越界由 `clampFontLevel()` 夹回。
 - 字体清单来自后端 `list_fonts`（CoreText 枚举 + 字形探针），`settings.allFonts` 会把**当前正文字体**顶到第一位——用户换到没装这个字体的机器时，下拉框不能静默跳到别的选项。
-- 布局取舍：格式按钮放在可横向滚动的 `.tools` 里，字体下拉框 `flex: none` 钉在最右。窗口最小 900px、侧栏拉到 480px 时编辑区只剩 ~380px，宁可让按钮滑进滚动区，也不能让「当前字体」被挤到看不见。
+- 列表的圆点与序号在 Crepe 里取 `--crepe-color-outline`（描边那档浅灰），所以要在 `milkdown-theme.css` 里显式改成 `--fg`，否则正文里像一排未激活的控件。
+
+## 5.1 Cmd+A 为什么要自己实现
+
+原生菜单里的「全选」原本用的是预定义项（`PredefinedMenuItem::select_all`），它发的是 `selectAll:` 选择器，
+**WKWebView 不实现它**。结果是：菜单快捷键先把 Cmd+A 从键盘夺走 → 选择器没人接 → 什么也不发生。
+
+现在的做法：菜单项改成普通项（id = `select_all`），走 `vd:menu` 事件交给前端，按焦点分派：
+
+| 焦点在 | 处理 |
+|---|---|
+| `input` / `textarea` | 原生 `select()` |
+| 所见即所得编辑器 | `runtime/format.ts` 的 `selectAllContent()` → ProseMirror 的 `selectAll` 命令 |
+| 其他地方 | `document.execCommand('selectAll')` 兜底 |
+
+同时 `KEYMAP` 里也挂了 `a → select_all`：万一将来菜单项被去掉（或跑在没有原生菜单的环境），键盘路径仍然接得住。
 
 ## 6. 时序规则
 

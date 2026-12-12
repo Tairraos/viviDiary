@@ -5,7 +5,7 @@
 
 import type { Crepe } from '@milkdown/crepe'
 import { editorViewCtx } from '@milkdown/kit/core'
-import { lift, setBlockType, toggleMark, wrapIn } from '@milkdown/kit/prose/commands'
+import { lift, selectAll, setBlockType, toggleMark, wrapIn } from '@milkdown/kit/prose/commands'
 import { NodeSelection } from '@milkdown/kit/prose/state'
 import type { EditorState } from '@milkdown/kit/prose/state'
 import type { MarkType, NodeType, Schema } from '@milkdown/kit/prose/model'
@@ -135,6 +135,18 @@ export function createMilkdownFormatter(crepe: Crepe): Formatter {
         })
       } catch {
         return []
+      }
+    },
+    selectAll() {
+      try {
+        crepe.editor.action((ctx) => {
+          const view = ctx.get(editorViewCtx)
+          selectAll(view.state, view.dispatch, view)
+          view.focus()
+        })
+        return true
+      } catch {
+        return false
       }
     },
   }

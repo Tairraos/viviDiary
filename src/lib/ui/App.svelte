@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { listenFileDrop } from '../runtime/dragdrop.ts'
+  import { selectAllContent } from '../runtime/format.ts'
   import { listenMenu, type MenuAction } from '../runtime/menu.ts'
   import { pending } from '../runtime/pending.svelte.ts'
   import { settings } from '../runtime/settings.svelte.ts'
@@ -91,6 +92,25 @@
     else if (action === 'search') void switchToSearch()
     else if (action === 'settings') settings.panelOpen = true
     else if (action === 'download_all') void pending.download()
+    else if (action === 'select_all') selectAllNow()
+  }
+
+  /**
+   * 全选。
+   *
+   * macOS 会先把 Cmd+A 交给菜单，菜单项如果什么都不做就等于吞掉了这个键；
+   * 所以这里自己实现，按焦点落在哪儿分三种情况：
+   * 输入框 → 原生 select()；所见即所得编辑器 → ProseMirror 的 selectAll 命令；
+   * 其余（版本列表、只读段落等）→ 老式的 execCommand 兜底。
+   */
+  function selectAllNow() {
+    const el = document.activeElement
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      el.select()
+      return
+    }
+    if (selectAllContent()) return
+    document.execCommand('selectAll')
   }
 
   const KEYMAP: Record<string, MenuAction> = {
@@ -98,6 +118,7 @@
     f: 'search',
     n: 'new_entry',
     ',': 'settings',
+    a: 'select_all',
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -132,22 +153,6 @@
   <SettingsPanel />
 {/if}
 
-{#if workspace.shrink}
-  <div class="confirm-backdrop" role="presentation">
-    <div class="confirm" role="alertdialog" aria-modal="true">
-      <h4>这次保存删掉了大部分内容</h4>
-      <p>
-        本次保存删除了 {workspace.shrink.removed} 个字符（原文 {workspace.shrink.total} 个）， 比例超过
-        30%。这种情况多半是误操作，确认要继续吗？
-      </p>
-      <div class="actions">
-        <button class="ghost" onclick={() => workspace.cancelShrink()}>放弃这次修改</button>
-        <button class="danger" onclick={() => workspace.confirmShrink()}>确认删除并保存</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
 {#if pending.promptOpen}
   <PendingDialog />
 {/if}
@@ -167,58 +172,5 @@
     place-items: center;
     color: var(--faint);
     font-size: 12px;
-  }
-
-  .confirm-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(20, 20, 20, 0.42);
-    display: grid;
-    place-items: center;
-    z-index: 55;
-  }
-
-  .confirm {
-    width: min(460px, 88vw);
-    padding: 22px 24px;
-    border-radius: 12px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow);
-  }
-
-  h4 {
-    margin: 0 0 10px;
-    font-size: 13.5px;
-    font-weight: 600;
-  }
-
-  p {
-    margin: 0 0 18px;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.75;
-  }
-
-  .actions {
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
-  }
-
-  .ghost {
-    padding: 5px 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 11.5px;
-    color: var(--muted);
-  }
-
-  .danger {
-    padding: 5px 12px;
-    border-radius: 6px;
-    background: var(--danger);
-    color: var(--on-accent);
-    font-size: 11.5px;
   }
 </style>

@@ -29,7 +29,6 @@ class Workspace {
   dirty = $state(false)
   saving = $state(false)
   lastSaved = $state('')
-  shrink = $state<{ removed: number; total: number } | null>(null)
 
   #saveTimer: number | null = null
   #idleTimer: number | null = null
@@ -162,7 +161,7 @@ class Workspace {
     this.#snapshotTimer = null
   }
 
-  async flush(allowShrink = false) {
+  async flush() {
     if (!this.activeId || !this.dirty || this.saving) return
     this.saving = true
     try {
@@ -170,40 +169,19 @@ class Workspace {
         id: this.activeId,
         title: this.title,
         body: this.body,
-        allowShrink,
       })
       this.active = out.entry
       this.lastSaved = out.entry.updated
       this.dirty = false
-      this.shrink = null
       this.entries = this.entries.map((m) =>
         m.id === out.entry.id ? { ...m, title: out.entry.title, updated: out.entry.updated } : m,
       )
     } catch (e) {
-      const err = toAppError(e)
-      if (err.kind === 'shrink_blocked') {
-        this.shrink = { removed: err.removed ?? 0, total: err.total ?? 0 }
-      } else {
-        toasts.error(err.message)
-        this.dirty = false
-      }
+      toasts.error(toAppError(e).message)
+      this.dirty = false
     } finally {
       this.saving = false
     }
-  }
-
-  confirmShrink() {
-    this.shrink = null
-    void this.flush(true)
-  }
-
-  async cancelShrink() {
-    this.shrink = null
-    const id = this.activeId
-    if (!id) return
-    this.activeId = null
-    this.dirty = false
-    await this.open(id)
   }
 
   /** 会话结束：先落盘，再拍版本。切走 / 空闲 / 关窗都走这里 */

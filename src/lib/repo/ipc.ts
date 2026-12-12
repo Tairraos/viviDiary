@@ -29,7 +29,7 @@ export const api = {
   listEntries: () => invoke<EntryList>('list_entries'),
   loadEntry: (id: string) => invoke<LoadedEntry>('load_entry', { id }),
   createEntry: (date: string) => invoke<Entry>('create_entry', { date }),
-  saveEntry: (input: { id: string; title: string; body: string; allow_shrink: boolean }) =>
+  saveEntry: (input: { id: string; title: string; body: string }) =>
     invoke<SaveOutcome>('save_entry', { input }),
   deleteEntry: (id: string) => invoke<void>('delete_entry', { id }),
   searchEntries: (query: string, limit?: number) =>

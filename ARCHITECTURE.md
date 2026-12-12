@@ -61,10 +61,10 @@ src/lib/ui/       App + Sidebar + 三视图 + 编辑器 + 附件栏 + 三个弹�
 ```
 ui(编辑器) → runtime.workspace.flush()
   → service.saveEntry → repo/api.saveEntry → invoke('save_entry')
-    → Rust: 正文媒体校验（V7）→ 误改拦截（删除 >30% 返回 shrink_blocked）
+    → Rust: 正文媒体校验（V7）
     → Rust: entry::render → fs::atomic_write（临时文件 + fsync + rename）
     → Rust: index.upsert（FTS5 增量）
-  → 失败时按 error.kind 分派：shrink_blocked → 弹确认框，其余 → 提示条
+  → 失败时 error.kind → 提示条（没有需要二次确认的分支：误删靠版本库兜底）
 ```
 
 **会话结束（切日记 / 空闲 5 分钟 / 失焦）**

@@ -99,20 +99,21 @@ class SettingsStore {
     }
   }
 
-  /** 正文字体、字号、等宽字体落到 CSS 变量上；侧栏与附件栏不跟随 */
+  /**
+   * 外观变量。
+   *
+   * 分工：`--content-*` 只给日记正文用（字体、字号），界面其余部分一律用 app.css
+   * 里的系统字体栈——用户在设置里换的是「我的日记长什么样」，不是「这个 App 长什么样」。
+   * 字号仍然只影响正文，侧栏与附件栏不跟随。
+   */
   apply() {
     this.applyTheme()
     const root = document.documentElement
     const px = sizeOfLevel(this.value.font_level)
-    root.style.setProperty('--font-body', fontStack(this.value.body_font))
-    root.style.setProperty('--font-code', codeStack(this.value.code_font))
+    root.style.setProperty('--content-font', fontStack(this.value.body_font))
+    root.style.setProperty('--content-code', codeStack(this.value.code_font))
     root.style.setProperty('--font-size-base', `${px}px`)
     root.style.setProperty('--line-height', String(LINE_HEIGHT))
-    // Crepe 把标题、代码、引用都按这个基准算 em，改它等于整体缩放
-    root.style.setProperty('--crepe-base-font-size', `${px}px`)
-    root.style.setProperty('--crepe-font-default', fontStack(this.value.body_font))
-    root.style.setProperty('--crepe-font-title', fontStack(this.value.body_font))
-    root.style.setProperty('--crepe-font-code', codeStack(this.value.code_font))
     root.style.setProperty('--sidebar-width', `${this.value.sidebar_width}px`)
     this.injectFontFaces()
   }
@@ -147,11 +148,6 @@ class SettingsStore {
 
   async shrinkFont() {
     await this.setFontLevel(this.fontLevel - 1)
-  }
-
-  async setBodyFont(font: string) {
-    if (!font || font === this.value.body_font) return
-    await this.patch({ body_font: font })
   }
 
   /** 主题只做一件事：给 <html> 挂 data-theme，配色全在 app.css 里 */

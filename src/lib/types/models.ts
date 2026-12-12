@@ -125,12 +125,8 @@ export type ViewMode = 'tree' | 'calendar' | 'search'
 
 /** 命令失败时的序列化形态；kind 用于分派，message 直接给人看。 */
 export interface AppError {
-  kind:
-    'io' | 'db' | 'yaml' | 'image' | 'media_in_body' | 'not_found' | 'invalid' | 'shrink_blocked'
+  kind: 'io' | 'db' | 'yaml' | 'image' | 'media_in_body' | 'not_found' | 'invalid'
   message: string
-  /** 仅 shrink_blocked 时有值 */
-  removed?: number | null
-  total?: number | null
 }
 
 export function isAppError(e: unknown): e is AppError {

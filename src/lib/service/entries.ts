@@ -19,17 +19,11 @@ export interface SaveRequest {
   id: string
   title: string
   body: string
-  allowShrink?: boolean
 }
 
 /** 保存不需要先比对内容：Rust 侧的原子写足够便宜，多写一次不会损失什么。 */
 export async function saveEntry(req: SaveRequest): Promise<SaveOutcome> {
-  return api.saveEntry({
-    id: req.id,
-    title: req.title,
-    body: req.body,
-    allow_shrink: req.allowShrink ?? false,
-  })
+  return api.saveEntry({ id: req.id, title: req.title, body: req.body })
 }
 
 export async function removeEntry(id: string): Promise<void> {

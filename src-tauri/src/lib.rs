@@ -40,6 +40,11 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<MenuHandles> {
     let prefs = MenuItemBuilder::with_id("settings", "设置…")
         .accelerator("CmdOrCtrl+,")
         .build(app)?;
+    // 不用 PredefinedMenuItem::select_all：它发的是 selectAll: 选择器，WKWebView 不实现，
+    // Cmd+A 会被菜单拦下然后什么也不做（全选就此失效）。改成自己发事件给前端处理。
+    let select_all = MenuItemBuilder::with_id("select_all", "全选")
+        .accelerator("CmdOrCtrl+A")
+        .build(app)?;
     // 有未下载文件才亮起来；前端每次扫描后用 set_download_menu_enabled 校正
     let download = MenuItemBuilder::with_id("download_all", "日记全量下载").build(app)?;
     download.set_enabled(false)?;
@@ -68,7 +73,7 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<MenuHandles> {
         .item(&PredefinedMenuItem::cut(app, Some("剪切"))?)
         .item(&PredefinedMenuItem::copy(app, Some("拷贝"))?)
         .item(&PredefinedMenuItem::paste(app, Some("粘贴"))?)
-        .item(&PredefinedMenuItem::select_all(app, Some("全选"))?)
+        .item(&select_all)
         .build()?;
 
     let view_menu = SubmenuBuilder::new(app, "视图")

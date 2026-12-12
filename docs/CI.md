@@ -60,6 +60,10 @@
 | 2026-12-12 | 新增 `src-tauri/src/fonts.rs`：CoreText 枚举字体族 + 字形探针筛中文，`OnceLock` 缓存；`list_fonts` 由硬编码 10 种改为返回真实清单（枚举为空时才用兜底表） | 「下拉框要列出系统里所有中文字体」用不了目录扫描：PingFang 在 `AssetsV2` 资产目录、宋体在 `Supplemental`，位置随系统版本变；CoreText 是唯一权威清单 |
 | 2026-12-12 | `Settings.base_size`（12–24px）改为 `font_level`（1–5 级，第 3 级 = 16px）；前端 `FONT_SIZES` + `clampFontLevel()` 同步 | 需求改成 5 级；旧 `settings.json` 里的 `base_size` 读到时忽略即可，有单测锁住不 panic |
 | 2026-12-12 | 前端单测补 `src/lib/config/constants.test.ts`（4 例），记录字号级别 → px 的换算 | 级别换算错位会让全站字号一起歪，肉眼不易发现 |
+| 2026-12-12 | 原生菜单的「全选」从 `PredefinedMenuItem::select_all` 换成普通菜单项 `select_all`，由前端分派（input → `select()`，编辑器 → ProseMirror `selectAll`，其余 `execCommand`） | 预定义项发的是 `selectAll:`，WKWebView 不实现，菜单快捷键又把 Cmd+A 从键盘夺走 —— 结果是全选静默失效 |
+| 2026-12-12 | 删除「误删二次确认」：去掉 `SaveInput.allow_shrink`、`AppError::ShrinkBlocked`、`SHRINK_RATIO` 与确认弹窗 | 用户明确要求删就删；误删由分钟级快照 + 云端周版本兜底 |
+| 2026-12-12 | 正文字体搬到 `--content-font` / `--content-code`，界面字体固定为 `app.css` 的系统栈 | 用户要求「换字体只影响日记正文」，界面不该跟着变形 |
+| 2026-12-12 | banner 右上角显示版本号，构建期由 `vite define` 从 `package.json` 注入 `__APP_VERSION__` | 版本号要能一眼看到；不允许再维护第四份版本号，单一来源仍是 `package.json` |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

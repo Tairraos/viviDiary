@@ -31,8 +31,6 @@ pub struct SaveInput {
     pub id: String,
     pub title: String,
     pub body: String,
-    #[serde(default)]
-    pub allow_shrink: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -227,15 +225,8 @@ pub async fn save_entry(state: State<'_, AppState>, input: SaveInput) -> Result<
         return Err(AppError::MediaInBody(found));
     }
 
+    // 不做「删除比例过高」拦截：用户明确要求删就是删，误删由版本库兜底（每次会话都有快照）
     let old = read_entry(&path).ok();
-    let old_len = old.as_ref().map(|e| e.body.chars().count()).unwrap_or(0);
-    let new_len = input.body.chars().count();
-    if !input.allow_shrink && old_len >= 40 && new_len * 10 < old_len * 7 {
-        return Err(AppError::ShrinkBlocked {
-            removed: old_len.saturating_sub(new_len),
-            total: old_len,
-        });
-    }
 
     let now = entry::now_iso();
     let entry = Entry {

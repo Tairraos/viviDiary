@@ -55,7 +55,7 @@
 </script>
 
 <div class="bar" role="toolbar" aria-label="格式">
-  <!-- 格式按钮挤在一起时可以横向滚动，字体下拉框固定在最右边，永远点得到 -->
+  <!-- 窗口很窄时按钮横向滚动，不挤压图标 -->
   <div class="tools">
     {#each GROUPS as group, gi (gi)}
       {#if gi > 0}<span class="sep"></span>{/if}
@@ -96,17 +96,6 @@
       <Icon name="font-larger" size={15} />
     </button>
   </div>
-
-  <select
-    class="font"
-    aria-label="正文字体"
-    value={settings.value.body_font}
-    onchange={(e) => settings.setBodyFont(e.currentTarget.value)}
-  >
-    {#each settings.allFonts as font (font)}
-      <option value={font}>{font}</option>
-    {/each}
-  </select>
 </div>
 
 <style>
@@ -157,27 +146,5 @@
     height: 14px;
     margin: 0 5px;
     background: var(--border);
-  }
-
-  /* 字体下拉框固定在右侧：左边全是「怎么排」，右边是「用多大、用哪个字体」 */
-  .font {
-    flex: none;
-    /* 窗口最窄 + 侧栏最宽时编辑区只剩 ~380px，下拉框跟着收一点，别把按钮挤没了 */
-    max-width: clamp(110px, 24vw, 148px);
-    height: 22px;
-    padding: 0 4px;
-    border: 1px solid var(--border-soft);
-    border-radius: 5px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-family: var(--font-body);
-    cursor: pointer;
-    text-overflow: ellipsis;
-  }
-
-  .font:hover {
-    border-color: var(--border);
-    color: var(--fg);
   }
 </style>

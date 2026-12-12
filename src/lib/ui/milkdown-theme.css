@@ -21,9 +21,19 @@
   --crepe-color-inline-area: var(--border) !important;
 
   --crepe-base-font-size: var(--font-size-base) !important;
-  --crepe-font-default: var(--font-body) !important;
-  --crepe-font-title: var(--font-body) !important;
-  --crepe-font-code: var(--font-code) !important;
+  /* 正文用用户在设置里选的中文字体；界面的 UI 字体仍是系统字体栈 */
+  --crepe-font-default: var(--content-font) !important;
+  --crepe-font-title: var(--content-font) !important;
+  --crepe-font-code: var(--content-code) !important;
+}
+
+/* 列表的圆点与序号取的是 --crepe-color-outline（那是给描边用的浅灰），
+   正文里的符号应该和正文同色，否则读起来像一排未激活的控件 */
+.milkdown .milkdown-list-item-block li .label-wrapper,
+.milkdown .milkdown-list-item-block li .label-wrapper svg,
+.milkdown .milkdown-list-item-block li .label-wrapper .label {
+  color: var(--fg);
+  fill: var(--fg);
 }
 
 .milkdown .ProseMirror {

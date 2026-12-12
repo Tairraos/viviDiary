@@ -12,8 +12,6 @@ export const SESSION_IDLE_MS = 5 * 60 * 1000
 export const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000
 /** 搜索输入防抖 */
 export const SEARCH_DEBOUNCE_MS = 180
-/** 误改拦截阈值：删除超过原文这个比例需二次确认（需求 §9） */
-export const SHRINK_RATIO = 0.3
 
 /** 字号共 5 级，第 3 级是默认值（16px，与设计稿一致）。缩放只动 --font-size-base，
     标题、代码、引用都按 em 跟着走，所以「所有字体一起变大」是免费的。 */

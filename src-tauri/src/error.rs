@@ -18,8 +18,6 @@ pub enum AppError {
     NotFound(String),
     /// 参数不合法
     Invalid(String),
-    /// 误改拦截：删除比例过高，需要前端二次确认后以 allow_shrink 重试
-    ShrinkBlocked { removed: usize, total: usize },
 }
 
 impl AppError {
@@ -32,7 +30,6 @@ impl AppError {
             AppError::MediaInBody(_) => "media_in_body",
             AppError::NotFound(_) => "not_found",
             AppError::Invalid(_) => "invalid",
-            AppError::ShrinkBlocked { .. } => "shrink_blocked",
         }
     }
 
@@ -51,9 +48,6 @@ impl fmt::Display for AppError {
             AppError::MediaInBody(m) => write!(f, "正文不能包含图片或视频（发现 {m}），请改用附件栏"),
             AppError::NotFound(m) => write!(f, "未找到：{m}"),
             AppError::Invalid(m) => write!(f, "参数不合法：{m}"),
-            AppError::ShrinkBlocked { removed, total } => {
-                write!(f, "本次保存删除了 {removed} 字符，占原文 {total} 字符的比例过高，已拦截")
-            }
         }
     }
 }
@@ -63,15 +57,9 @@ impl std::error::Error for AppError {}
 impl serde::Serialize for AppError {
     fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        let (removed, total) = match self {
-            AppError::ShrinkBlocked { removed, total } => (Some(*removed), Some(*total)),
-            _ => (None, None),
-        };
-        let mut st = s.serialize_struct("AppError", 4)?;
+        let mut st = s.serialize_struct("AppError", 2)?;
         st.serialize_field("kind", self.kind())?;
         st.serialize_field("message", &self.to_string())?;
-        st.serialize_field("removed", &removed)?;
-        st.serialize_field("total", &total)?;
         st.end()
     }
 }
