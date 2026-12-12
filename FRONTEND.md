@@ -74,6 +74,7 @@ types/     models.ts / date.ts           模型与纯函数
 - **字号 A- / A+ 与字体下拉框不走这张注册表**：它们改的是「这屏内容怎么显示」，属于全局设置而非文档格式，所以直接调 `settings.shrinkFont()/enlargeFont()/setBodyFont()`——换了编辑器、切了日记，字号和字体都该保持不变。
 - **5 级字号只动一个变量**：`settings.apply()` 把级别换算成 px 写进 `--font-size-base` 与 `--crepe-base-font-size`，Crepe 的标题/代码/引用都是按基准算 em，所以一处改动全篇等比缩放；`FONT_SIZES` 与 `sizeOfLevel()` 在 `config/constants.ts`，越界由 `clampFontLevel()` 夹回。
 - 字体清单来自后端 `list_fonts`（CoreText 枚举 + 字形探针），`settings.allFonts` 会把**当前正文字体**顶到第一位——用户换到没装这个字体的机器时，下拉框不能静默跳到别的选项。
+- 布局取舍：格式按钮放在可横向滚动的 `.tools` 里，字体下拉框 `flex: none` 钉在最右。窗口最小 900px、侧栏拉到 480px 时编辑区只剩 ~380px，宁可让按钮滑进滚动区，也不能让「当前字体」被挤到看不见。
 
 ## 6. 时序规则
 

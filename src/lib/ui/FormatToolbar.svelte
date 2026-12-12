@@ -55,44 +55,47 @@
 </script>
 
 <div class="bar" role="toolbar" aria-label="格式">
-  {#each GROUPS as group, gi (gi)}
-    {#if gi > 0}<span class="sep"></span>{/if}
-    {#each group as item (item.action)}
-      <button
-        class="btn"
-        class:on={active.includes(item.action)}
-        title={item.title}
-        aria-label={item.title}
-        aria-pressed={active.includes(item.action)}
-        {onmousedown}
-        onclick={() => applyFormat(item.action)}
-      >
-        <Icon name={item.icon} size={15} />
-      </button>
+  <!-- 格式按钮挤在一起时可以横向滚动，字体下拉框固定在最右边，永远点得到 -->
+  <div class="tools">
+    {#each GROUPS as group, gi (gi)}
+      {#if gi > 0}<span class="sep"></span>{/if}
+      {#each group as item (item.action)}
+        <button
+          class="btn"
+          class:on={active.includes(item.action)}
+          title={item.title}
+          aria-label={item.title}
+          aria-pressed={active.includes(item.action)}
+          {onmousedown}
+          onclick={() => applyFormat(item.action)}
+        >
+          <Icon name={item.icon} size={15} />
+        </button>
+      {/each}
     {/each}
-  {/each}
 
-  <span class="sep"></span>
-  <button
-    class="btn"
-    title="字体缩小"
-    aria-label="字体缩小"
-    disabled={!settings.canShrink}
-    {onmousedown}
-    onclick={() => settings.shrinkFont()}
-  >
-    <Icon name="font-smaller" size={15} />
-  </button>
-  <button
-    class="btn"
-    title="字体放大"
-    aria-label="字体放大"
-    disabled={!settings.canEnlarge}
-    {onmousedown}
-    onclick={() => settings.enlargeFont()}
-  >
-    <Icon name="font-larger" size={15} />
-  </button>
+    <span class="sep"></span>
+    <button
+      class="btn"
+      title="字体缩小"
+      aria-label="字体缩小"
+      disabled={!settings.canShrink}
+      {onmousedown}
+      onclick={() => settings.shrinkFont()}
+    >
+      <Icon name="font-smaller" size={15} />
+    </button>
+    <button
+      class="btn"
+      title="字体放大"
+      aria-label="字体放大"
+      disabled={!settings.canEnlarge}
+      {onmousedown}
+      onclick={() => settings.enlargeFont()}
+    >
+      <Icon name="font-larger" size={15} />
+    </button>
+  </div>
 
   <select
     class="font"
@@ -110,14 +113,29 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 1px;
+    gap: 8px;
     padding: 3px 0 5px;
     border-bottom: 1px solid var(--border-soft);
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tools::-webkit-scrollbar {
+    display: none;
   }
 
   .btn {
     display: grid;
     place-items: center;
+    flex: none;
     width: 26px;
     height: 24px;
     border-radius: 5px;
@@ -141,10 +159,11 @@
     background: var(--border);
   }
 
-  /* 字体下拉框靠右：左边全是「怎么排」，右边是「用多大、用哪个字体」 */
+  /* 字体下拉框固定在右侧：左边全是「怎么排」，右边是「用多大、用哪个字体」 */
   .font {
-    margin-left: auto;
-    max-width: 148px;
+    flex: none;
+    /* 窗口最窄 + 侧栏最宽时编辑区只剩 ~380px，下拉框跟着收一点，别把按钮挤没了 */
+    max-width: clamp(110px, 24vw, 148px);
     height: 22px;
     padding: 0 4px;
     border: 1px solid var(--border-soft);
