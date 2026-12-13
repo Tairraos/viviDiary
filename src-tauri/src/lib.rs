@@ -6,6 +6,7 @@ pub mod commands_ai;
 pub mod commands_entry;
 pub mod commands_entry_date;
 pub mod commands_history;
+pub mod commands_import;
 pub mod commands_maint;
 pub mod commands_media;
 pub mod commands_pending;
@@ -15,9 +16,12 @@ pub mod error;
 pub mod fonts;
 pub mod fs;
 pub mod history;
+pub mod import;
+pub mod import_run;
 pub mod image;
 pub mod index;
 pub mod llm;
+pub mod llm_probe;
 pub mod pending;
 pub mod settings;
 pub mod state;
@@ -136,6 +140,8 @@ pub fn run() {
             commands_settings::pick_root_folder,
             commands_settings::list_fonts,
             commands_ai::suggest_title,
+            commands_ai::fetch_models,
+            commands_ai::test_llm,
             commands_entry::list_entries,
             commands_entry::load_entry,
             commands_entry::create_entry,
@@ -148,6 +154,9 @@ pub fn run() {
             commands_media::pick_and_attach,
             commands_media::delete_attachment,
             commands_media::reorder_attachments,
+            commands_import::space_report,
+            commands_import::pick_import_folder,
+            commands_import::import_folder,
             commands_maint::snapshot_entry,
             commands_maint::list_versions,
             commands_maint::read_version,

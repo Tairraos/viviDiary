@@ -4,6 +4,9 @@
 //! - 只发正文（截到 4000 字），标题只要大意；不把标题、附件、路径发出去。
 //! - 回来的东西一律当**不可信文本**清洗：只取第一行、去引号书名号井号、截到 32 字。
 //!   模型多说一句“好的，标题是…”也不会污染 front-matter。
+//!
+//! 请求本身的构造放在 `client()` / `chat()` 里，`llm_probe` 的模型列表与连通测试复用同一套，
+//! 免得两处各写一遍超时、鉴权和状态码判断。
 
 use crate::error::{AppError, Result};
 use crate::settings::Settings;
@@ -85,6 +88,72 @@ fn strip_prefix<'a>(line: &'a str, prefix: &str) -> &'a str {
     rest.trim_start_matches(['：', ':', ' ', '-', '—'])
 }
 
+/// 统一的 HTTP 客户端：超时、UA 都只在这里定一次
+pub(crate) fn client() -> Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(TIMEOUT_SECS))
+        .user_agent("viviDiary")
+        .build()
+        .map_err(|e| AppError::Net(format!("创建请求失败：{e}")))
+}
+
+/// 发一次 `/chat/completions`，返回 `choices[0].message.content`。
+///
+/// `base` 由调用方给（起标题用配置里的地址；探活会依次试「原样」「补 /v1」两个候选）。
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn chat(
+    base: &str,
+    api_key: &str,
+    model: &str,
+    system: &str,
+    user: &str,
+    max_tokens: u32,
+    temperature: f32,
+) -> Result<String> {
+    let url = format!("{}/chat/completions", base.trim_end_matches('/'));
+    let payload = ChatRequest {
+        model,
+        messages: vec![
+            Message {
+                role: "system",
+                content: system,
+            },
+            Message {
+                role: "user",
+                content: user,
+            },
+        ],
+        temperature,
+        max_tokens,
+    };
+
+    let resp = client()?
+        .post(&url)
+        .bearer_auth(api_key)
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| AppError::Net(format!("连不上 {url}：{e}")))?;
+
+    let status = resp.status();
+    let raw = resp
+        .text()
+        .await
+        .map_err(|e| AppError::Net(format!("读取 {url} 的响应失败：{e}")))?;
+
+    if !status.is_success() {
+        let brief: String = raw.chars().take(200).collect();
+        return Err(AppError::Net(format!("{url} 返回 {status}：{brief}")));
+    }
+
+    let json: serde_json::Value = serde_json::from_str(&raw)
+        .map_err(|e| AppError::Net(format!("{url} 返回的不是合法 JSON：{e}")))?;
+    json["choices"][0]["message"]["content"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| AppError::Net(format!("{url} 没有返回 choices[0].message.content")))
+}
+
 pub async fn suggest_title(settings: &Settings, body: &str) -> Result<String> {
     let cfg = settings
         .llm()
@@ -94,55 +163,19 @@ pub async fn suggest_title(settings: &Settings, body: &str) -> Result<String> {
         return Err(AppError::Invalid("正文还是空的，没什么可概括".into()));
     }
 
-    let url = format!("{}/chat/completions", cfg.base_url.trim_end_matches('/'));
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(TIMEOUT_SECS))
-        .build()
-        .map_err(|e| AppError::Invalid(format!("创建请求失败：{e}")))?;
-
     let system = system_prompt();
-    let payload = ChatRequest {
-        model: &cfg.model,
-        messages: vec![
-            Message {
-                role: "system",
-                content: &system,
-            },
-            Message {
-                role: "user",
-                content: &text,
-            },
-        ],
-        temperature: 0.3,
-        max_tokens: 64,
-    };
+    let content = chat(
+        &cfg.base_url,
+        &cfg.api_key,
+        &cfg.model,
+        &system,
+        &text,
+        64,
+        0.3,
+    )
+    .await?;
 
-    let resp = client
-        .post(&url)
-        .bearer_auth(&cfg.api_key)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| AppError::Invalid(format!("连不上 LLM：{e}")))?;
-
-    let status = resp.status();
-    let raw = resp
-        .text()
-        .await
-        .map_err(|e| AppError::Invalid(format!("读取 LLM 响应失败：{e}")))?;
-
-    if !status.is_success() {
-        let brief: String = raw.chars().take(200).collect();
-        return Err(AppError::Invalid(format!("LLM 返回 {status}：{brief}")));
-    }
-
-    let json: serde_json::Value = serde_json::from_str(&raw)
-        .map_err(|e| AppError::Invalid(format!("LLM 响应不是合法 JSON：{e}")))?;
-    let content = json["choices"][0]["message"]["content"]
-        .as_str()
-        .ok_or_else(|| AppError::Invalid("LLM 没有返回标题".into()))?;
-
-    let title = clean(content);
+    let title = clean(&content);
     if title.is_empty() {
         return Err(AppError::Invalid("LLM 返回了空标题".into()));
     }

@@ -26,10 +26,6 @@ export class Workspace {
   assetsDir = $state('')
   title = $state('')
   body = $state('')
-  /** 未设日期的草稿：只有内存，没有 id 就没有文件，所以一个字都不会落盘 */
-  draft = $state(false)
-  /** 草稿序号：连开两张草稿时用它换编辑器的 key，否则新编辑器里还留着上一张的字 */
-  draftSeq = $state(0)
   /** 点了没有日记的日历格子时记住那一天，空白页据此提示「这天没有日记」 */
   missingDate = $state<string | null>(null)
 
@@ -59,7 +55,7 @@ export class Workspace {
   })
 
   get editing(): boolean {
-    return this.active !== null || this.draft
+    return this.active !== null
   }
 
   async refresh() {
@@ -69,7 +65,6 @@ export class Workspace {
   async open(id: string) {
     if (this.activeId === id) return
     await this.endSession()
-    ops.dropDraft(this)
     try {
       const loaded = await entriesApi.openEntry(id)
       this.activeId = id
@@ -78,7 +73,6 @@ export class Workspace {
       this.title = loaded.entry.title
       this.body = loaded.entry.body
       this.dirty = false
-      this.draft = false
       this.missingDate = null
       this.lastSaved = loaded.entry.updated
       await this.#watch.reset(id)
@@ -88,7 +82,7 @@ export class Workspace {
     }
   }
 
-  /** 新写日记：今天没写过就直接写今天；今天已有日记就开一张日期未知的草稿 */
+  /** 新写日记：永远是当天（今天写过就是当天的第二篇） */
   async newEntry() {
     await ops.newEntry(this)
   }
@@ -126,7 +120,7 @@ export class Workspace {
 
   #touch() {
     this.dirty = true
-    // 草稿没有 id 就没有文件：不排自动保存，只把「未保存」亮出来
+    // 空白日 / 没打开日记时没有 id，也就没有文件可写
     if (!this.activeId) return
     this.#armAutosave()
     this.#armIdle()
@@ -211,9 +205,9 @@ export class Workspace {
     }
   }
 
-  /** Cmd+S：草稿没有日期，存不了，得给个说法，不能装作存过了 */
+  /** Cmd+S：没有打开的日记时给个说法，不能装作存过了 */
   saveNow() {
-    if (this.draft) return void toasts.warn('日期未知，先在标题行右侧定下日期才能保存')
+    if (!this.activeId) return void toasts.warn('还没有打开任何日记')
     void this.flush()
   }
 
@@ -259,7 +253,6 @@ export class Workspace {
       this.active = null
       this.title = ''
       this.body = ''
-      this.draft = false
       history.close()
       await this.refresh()
       toasts.ok('已移入回收站，30 天内可恢复')

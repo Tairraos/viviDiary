@@ -66,6 +66,11 @@ pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
+/// 导入时也要校验文件名里的日期，所以公开出去（仍然只认 `YYYY-MM-DD` 且真实存在的日期）
+pub fn is_valid_date(date: &str) -> bool {
+    valid_date(date)
+}
+
 fn valid_date(date: &str) -> bool {
     chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok()
 }

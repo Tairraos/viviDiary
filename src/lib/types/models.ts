@@ -101,6 +101,42 @@ export interface Settings {
 
 export type Theme = 'light' | 'dark'
 
+/** 拉模型列表的结果：`base_url` 是真正能用的地址（可能补了 `/v1`） */
+export interface ModelList {
+  base_url: string
+  models: string[]
+}
+
+/** 连通测试成功后的回执 */
+export interface ProbeReport {
+  base_url: string
+  model: string
+  elapsed_ms: number
+  /** 模型回的第一行（截短），让用户看到「它真的通了」 */
+  sample: string
+}
+
+/** 空间管理里显示的占用 */
+export interface SpaceReport {
+  entries: number
+  attachments: number
+  attachment_bytes: number
+  version_count: number
+  version_bytes: number
+  trash_bytes: number
+  index_bytes: number
+}
+
+/** 导入结果：只报告，不改源文件 */
+export interface ImportReport {
+  entries: number
+  attachments: number
+  skipped: number
+  ignored: number
+  notes: string[]
+  first_date: string | null
+}
+
 /** iCloud 把长期未用的文件换成 `.xxx.icloud` 占位桩，这里是扫出来的结果 */
 export interface PendingScan {
   pending: number
@@ -130,7 +166,7 @@ export type ViewMode = 'tree' | 'calendar' | 'search'
 
 /** 命令失败时的序列化形态；kind 用于分派，message 直接给人看。 */
 export interface AppError {
-  kind: 'io' | 'db' | 'yaml' | 'image' | 'media_in_body' | 'not_found' | 'invalid'
+  kind: 'io' | 'db' | 'yaml' | 'image' | 'media_in_body' | 'not_found' | 'invalid' | 'net'
   message: string
 }
 

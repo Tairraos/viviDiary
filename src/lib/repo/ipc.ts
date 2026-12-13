@@ -9,8 +9,12 @@ import type {
   EntryList,
   EntryStats,
   FontCatalog,
+  ImportReport,
   LoadedEntry,
+  ModelList,
   PendingScan,
+  ProbeReport,
+  SpaceReport,
   SaveOutcome,
   SearchHit,
   Settings,
@@ -38,6 +42,17 @@ export const api = {
 
   /** 用一篇正文换一个标题（需要先在设置里配好 LLM） */
   suggestTitle: (body: string) => invoke<string>('suggest_title', { body }),
+  /** 配置期：拉模型列表（`GET {base}/models`），成功后带回可用的地址 */
+  fetchModels: (baseUrl: string, apiKey: string) =>
+    invoke<ModelList>('fetch_models', { baseUrl, apiKey }),
+  /** 配置期：真发一次三行小诗，验证地址 + 密钥 + 模型 */
+  testLlm: (baseUrl: string, apiKey: string, model: string) =>
+    invoke<ProbeReport>('test_llm', { baseUrl, apiKey, model }),
+
+  // 空间管理：导入与占用
+  spaceReport: () => invoke<SpaceReport>('space_report'),
+  pickImportFolder: () => invoke<string | null>('pick_import_folder'),
+  importFolder: (path: string) => invoke<ImportReport>('import_folder', { path }),
 
   // 附件
   attachPaths: (id: string, paths: string[]) => invoke<AttachResult>('attach_paths', { id, paths }),

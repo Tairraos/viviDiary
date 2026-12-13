@@ -117,6 +117,15 @@
     >
       <Icon name={settings.isDark ? 'sun' : 'moon'} size={15} />
     </button>
+    <!-- 磁盘 = 空间管理：导入别处的日记、看占用。hover 提示只写「导入」，点开再展开 -->
+    <button
+      class="icon"
+      title="导入"
+      aria-label="空间管理与导入"
+      onclick={() => (settings.spaceOpen = true)}
+    >
+      <Icon name="hard-drive" size={15} />
+    </button>
     <button class="icon" title="设置" aria-label="设置" onclick={() => (settings.panelOpen = true)}>
       <Icon name="settings" size={15} />
     </button>

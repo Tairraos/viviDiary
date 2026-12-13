@@ -36,11 +36,14 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 | 云端周历史 | `src-tauri/src/history.rs` | `_history/<年>/<id>/<年>-W<周>.md`，同周覆盖、每篇最多 3 个 |
 | 未下载文件 | `src-tauri/src/pending.rs` | 扫 `.icloud` 占位桩（正文/历史/归档三目录）、`brctl download` 触发 |
 | 设置 | `src-tauri/src/settings.rs` | `~/.viviDiary/settings.json`（含旧路径迁移、写盘后 chmod 600）、主题、字号级别/侧栏宽度夹取、LLM 三项 + `llm_ready()` |
-| AI 起标题 | `src-tauri/src/llm.rs` | OpenAI 兼容 `/chat/completions`、reqwest + rustls、30s 超时、正文截 4000 字、输出只取第一行并清洗到 ≤32 字 |
+| AI 起标题 | `src-tauri/src/llm.rs` | OpenAI 兼容 `/chat/completions`、reqwest + rustls、30s 超时、正文截 4000 字、输出只取第一行并清洗到 ≤32 字；请求器 `client()` / `chat()` 与探活共用 |
+| 配置期探活 | `src-tauri/src/llm_probe.rs` | `url_candidates`（缺版本段才补 `/v1`）、`list_models`（`GET /models`，三种返回形状）、`test_chat`（固定三行小诗，避开测活风控） |
+| 导入扫描 | `src-tauri/src/import.rs` | 文件名解析（`YYYY-MM-DD 标题.md` / `YYYY-MM-DD 序号.jpg`）、递归扫描跳过隐藏目录与内部目录、按日期分组 |
+| 导入执行 | `src-tauri/src/import_run.rs` | 按日建条目 + 挂附件 + 跳过已存在 + 汇总报告；**只读源目录**，写盘走 `create_entry_at` / `attach_to` 同一条路径 |
 | 字体枚举 | `src-tauri/src/fonts.rs` | CoreText `CTFontManagerCopyAvailableFontFamilyNames` + 字形探针筛中文字体，`OnceLock` 缓存 |
 | 共享状态 | `src-tauri/src/state.rs` | 根目录、设置、索引连接、asset 协议 scope |
 | 错误 | `src-tauri/src/error.rs` | 序列化为 `{kind, message}` 两个字段 |
-| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_entry_date.rs` / `commands_media.rs` / `commands_maint.rs` / `commands_history.rs` / `commands_pending.rs` / `commands_ai.rs` | 按域拆分以守住 300 行/文件；改日期单独一个文件，因为它要把五处状态一起搬；AI 单独一个文件，因为它 async 且依赖网络 |
+| 命令层 | `commands_settings.rs` / `commands_entry.rs` / `commands_entry_date.rs` / `commands_media.rs` / `commands_maint.rs` / `commands_history.rs` / `commands_pending.rs` / `commands_ai.rs` / `commands_import.rs` | 按域拆分以守住 300 行/文件；改日期单独一个文件，因为它要把五处状态一起搬；AI 单独一个文件，因为它 async 且依赖网络；导入与空间统计单独一个，因为它会读用户选的任意目录 |
 | 组装 | `src-tauri/src/lib.rs` | 建原生菜单（含【日记全量下载】的动态亮/灰）、注册插件、state 与全部命令 |
 
 **Rust 文件规模**：单文件上限 300 行由 `scripts/check-arch.mjs` R3 守。超限时拆模块（`index_tests.rs` / `versions_tests.rs` 就是这么来的），不改阈值。
@@ -75,12 +78,24 @@ ui(编辑器) → runtime.workspace.flush()
 
 ```
 ui(标题行的 DateField) → workspace.setDate()
-  → 草稿（无 id）: entry-ops.materialize → create_entry + open_entry → 把内存里的字写进去
-  → 已有日记: 先 flush（磁盘上才是要搬的内容）→ change_entry_date
+  → 先 flush（磁盘上才是要搬的内容）→ change_entry_date
     → Rust: 读旧文件 → make_id(date, next_seq) → 写新文件 → 删旧文件
     → Rust: rename 附件目录、`_history` 周目录
     → Rust: index.remove(old) → relabel_versions(old→new) → upsert_entry(new)
   → 前端换成新 id、重设外部改动基准点、重读历史
+```
+
+**导入一个文件夹**
+
+```
+ui(空间管理弹层) → service/import.pickFolder() → invoke('pick_import_folder')（系统选目录框）
+  → importFolder(dir) → invoke('import_folder')
+    → Rust: import::scan（递归；解析文件名；跳过 .git 等隐藏目录与 entries/_trash 这类内部目录）
+    → Rust: import::group（按日期分组成当天文字 + 媒体）
+    → Rust: import_run::apply，逐日：create_entry_at（标题/正文）+ attach_to（媒体，走 compress 管线）
+        · 同一天同标题同正文已存在 → 跳过并计数
+    → 回 ImportReport（新增/附件/跳过/忽略/备注）
+  → workspace.refresh()（侧栏立刻能看到）+ 空间占用重算
 ```
 
 **落盘与版本（失焦 / 60 秒 / 切日记 / 每小时）**

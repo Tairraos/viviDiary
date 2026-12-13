@@ -21,29 +21,27 @@
   const assets = $derived(entry?.attachments ?? [])
   const chars = $derived(charCount(workspace.body))
   const mode = $derived(workspace.mode)
-  /** 草稿还没有 id，用序号换 key：连开两张草稿时编辑器才会真的重来 */
-  const editorKey = $derived(`${workspace.activeId ?? `draft-${workspace.draftSeq}`}:${mode}`)
+  /** 重建键：换日记或换模式时整体重建编辑器 */
+  const editorKey = $derived(`${workspace.activeId}:${mode}`)
 
   const saveState = $derived(
-    workspace.draft
-      ? '日期未知 · 不会保存'
-      : workspace.saving
-        ? '保存中…'
-        : workspace.dirty
-          ? '未保存'
-          : workspace.lastSaved
-            ? `已保存 ${formatDateTime(workspace.lastSaved).slice(11)}`
-            : '',
+    workspace.saving
+      ? '保存中…'
+      : workspace.dirty
+        ? '未保存'
+        : workspace.lastSaved
+          ? `已保存 ${formatDateTime(workspace.lastSaved).slice(11)}`
+          : '',
   )
 
-  /** 粘贴图片转附件，绝不进正文（需求 §5 / 验收 V7）；草稿没有目录可放，先提醒设日期 */
+  /** 粘贴图片转附件，绝不进正文（需求 §5 / 验收 V7） */
   function onpaste(e: ClipboardEvent) {
     const images = imageFilesFrom(e.clipboardData)
     if (images.length === 0) return
     e.preventDefault()
     e.stopPropagation()
-    if (workspace.draft) {
-      toasts.warn('先在标题行右侧定下日期，才能加附件')
+    if (!workspace.activeId) {
+      toasts.warn('还没有打开的日记，先写一篇再加附件')
       return
     }
     void attach.attachBlobs(workspace, images)
@@ -88,7 +86,7 @@
       <input
         class="title"
         type="text"
-        placeholder={workspace.draft ? '给这篇起个标题…' : '给今天起个标题…'}
+        placeholder="给今天起个标题…"
         value={workspace.title}
         oninput={(e) => workspace.setTitle(e.currentTarget.value)}
         spellcheck="false"
@@ -139,27 +137,20 @@
       {/if}
     </div>
 
-    <!-- 草稿还没有 id，也就没有附件目录，先把附件栏收起来 -->
-    {#if !workspace.draft}
-      <AttachmentBar
-        attachments={assets}
-        assetsDir={workspace.assetsDir}
-        onopen={(i) => (lightbox = i)}
-        onremove={(file) => attach.removeAttachment(workspace, file)}
-        onreorder={(order) => attach.reorder(workspace, order)}
-        onpick={() => attach.attachPick(workspace)}
-      />
-    {/if}
+    <AttachmentBar
+      attachments={assets}
+      assetsDir={workspace.assetsDir}
+      onopen={(i) => (lightbox = i)}
+      onremove={(file) => attach.removeAttachment(workspace, file)}
+      onreorder={(order) => attach.reorder(workspace, order)}
+      onpick={() => attach.attachPick(workspace)}
+    />
 
     <footer>
       <span>{chars} 字</span>
-      <span class:dirty={workspace.dirty && !workspace.draft} class:warn={workspace.draft}>
-        {saveState}
-      </span>
-      {#if !workspace.draft}
-        <span>{assets.length} 个附件</span>
-      {/if}
-      <span class="id">{workspace.activeId ?? '未设日期'}</span>
+      <span class:dirty={workspace.dirty}>{saveState}</span>
+      <span>{assets.length} 个附件</span>
+      <span class="id">{workspace.activeId ?? ''}</span>
     </footer>
   </div>
 
@@ -256,11 +247,6 @@
 
   footer .dirty {
     color: var(--accent);
-  }
-
-  /* 日期未知是「这篇还不会保存」，比普通的未保存更要紧 */
-  footer .warn {
-    color: var(--danger);
   }
 
   .id {

@@ -10,6 +10,7 @@
   import Editor from './Editor.svelte'
   import PendingDialog from './PendingDialog.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
+  import SpaceDialog from './SpaceDialog.svelte'
   import Sidebar from './Sidebar.svelte'
   import Toasts from './Toasts.svelte'
   import Welcome from './Welcome.svelte'
@@ -150,6 +151,10 @@
 
 {#if settings.panelOpen}
   <SettingsPanel />
+{/if}
+
+{#if settings.spaceOpen}
+  <SpaceDialog />
 {/if}
 
 {#if pending.promptOpen}

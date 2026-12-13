@@ -1,5 +1,7 @@
-// 「哪一天」的规则单测：这一版的行为全都绕着一件事——没有日期就不该有文件。
-// 用假工作区 + 假 IPC，把四条规则钉死，免得以后顺手加一句 save 又把草稿落盘了。
+// 「哪一天」的规则单测。
+//
+// 0.1.14 起没有「日期未知的草稿」了：新写日记永远是当天，今天写过就是第二篇。
+// 这里钉死四条：新建始终落当天、改日期走五处搬家、搬家前先落盘、空白日绝不新建。
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as entriesApi from '../service/entries'
@@ -7,7 +9,6 @@ import type { Entry, EntryMeta } from '../types/models'
 import { todayISO } from '../types/date'
 import * as ops from './entry-ops'
 import { history } from './history.svelte'
-import { toasts } from './toasts.svelte'
 import type { Workspace } from './workspace.svelte'
 
 vi.mock('../service/entries', () => ({
@@ -55,7 +56,6 @@ function makeWs(init: {
   entries?: EntryMeta[]
   activeId?: string | null
   date?: string
-  draft?: boolean
   title?: string
   body?: string
 }) {
@@ -73,8 +73,6 @@ function makeWs(init: {
     saving: false,
     loading: false,
     lastSaved: '',
-    draft: init.draft ?? false,
-    draftSeq: 0,
     missingDate: null as string | null,
     endSession,
     watchFrom,
@@ -99,61 +97,30 @@ beforeEach(() => {
 })
 
 describe('新写日记', () => {
-  it('今天还没有日记 → 直接建今天这篇', async () => {
+  it('今天还没有日记 → 建今天这篇', async () => {
     const { ws } = makeWs({ entries: [meta('2025-01-01')] })
     await ops.newEntry(ws)
     expect(createSpy).toHaveBeenCalledWith(todayISO())
-    expect(ws.draft).toBe(false)
     expect(ws.activeId).toBe(`${todayISO()}-01`)
     expect(ws.assetsDir).toContain('.assets')
   })
 
-  it('今天已经有日记 → 开一张日期未知的草稿，一个文件都不建', async () => {
+  it('今天已经有日记 → 仍建当天第二篇，而不是开一张日期未知的草稿', async () => {
     const { ws } = makeWs({ entries: [meta(todayISO())] })
     await ops.newEntry(ws)
-    expect(createSpy).not.toHaveBeenCalled()
-    expect(ws.draft).toBe(true)
-    expect(ws.activeId).toBeNull()
-    expect(ws.body).toBe('')
+    expect(createSpy).toHaveBeenCalledWith(todayISO())
+    // 后端按当天已有篇数顺延序号；这里只关心「日期还是今天」
+    expect(createSpy.mock.calls[0][0]).toBe(todayISO())
   })
 
-  it('草稿没有 id，自动保存永远落不到它身上', async () => {
-    const { ws, flush } = makeWs({ entries: [meta(todayISO())] })
+  it('切到新日记之前先结束上一段会话（该落盘的落下、该拍版本的拍完）', async () => {
+    const { ws, endSession } = makeWs({ activeId: '2025-01-01-01', date: '2025-01-01' })
     await ops.newEntry(ws)
-    ws.title = '写了点东西'
-    ws.body = '正文'
-    expect(ws.activeId).toBeNull()
-    expect(flush).not.toHaveBeenCalled()
-  })
-
-  it('再点一次新写日记：上一张草稿的字会被丢掉，但要出提示', async () => {
-    const { ws } = makeWs({ entries: [meta(todayISO())] })
-    await ops.newEntry(ws)
-    ws.body = '要丢了'
-    await ops.newEntry(ws)
-    expect(toasts.warn).toHaveBeenCalled()
-    expect(ws.body).toBe('')
-    expect(ws.draft).toBe(true)
+    expect(endSession).toHaveBeenCalled()
   })
 })
 
 describe('改日期', () => {
-  it('草稿定下日期 → 建那一天的日记，再把内存里的字写进去', async () => {
-    const { ws, flush } = makeWs({
-      entries: [meta(todayISO())],
-      title: '补记',
-      body: '三月四号的事',
-    })
-    ws.draft = true
-    await ops.setDate(ws, '2025-03-04')
-    expect(createSpy).toHaveBeenCalledWith('2025-03-04')
-    expect(ws.activeId).toBe('2025-03-04-01')
-    expect(ws.draft).toBe(false)
-    expect(ws.title).toBe('补记')
-    expect(ws.body).toBe('三月四号的事')
-    expect(flush).toHaveBeenCalled()
-  })
-
   it('已有日记改日期 → 交给后端搬家，并换成新的 id', async () => {
     const { ws, watchFrom } = makeWs({ activeId: '2025-01-01-01', date: '2025-01-01' })
     await ops.setDate(ws, '2024-02-02')

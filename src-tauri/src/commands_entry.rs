@@ -175,29 +175,39 @@ pub async fn load_entry(state: State<'_, AppState>, id: String) -> Result<Loaded
     })
 }
 
-#[tauri::command]
-pub async fn create_entry(state: State<'_, AppState>, date: String) -> Result<Entry> {
+/// 建一篇日记（可带标题与正文）。导入复用这一条路径，落盘顺序和界面新建完全一致。
+pub(crate) fn create_entry_at(
+    state: &AppState,
+    date: &str,
+    title: &str,
+    body: &str,
+) -> Result<Entry> {
     let root = state.root()?;
-    let dir = entry::entries_dir(&root).join(entry::year_of(&date));
+    let dir = entry::entries_dir(&root).join(entry::year_of(date));
     fsutil::ensure_dir(&dir)?;
 
-    let id = entry::make_id(&date, entry::next_seq(&root, &date)?)?;
+    let id = entry::make_id(date, entry::next_seq(&root, date)?)?;
     let now = entry::now_iso();
     let entry = Entry {
-        id: id.clone(),
-        date,
-        title: String::new(),
+        id,
+        date: date.to_string(),
+        title: title.to_string(),
         created: now.clone(),
         updated: now,
         attachments: Vec::new(),
-        body: String::new(),
+        body: body.to_string(),
     };
-    let path = entry::entry_path(&root, &id)?;
+    let path = entry::entry_path(&root, &entry.id)?;
     fsutil::atomic_write(&path, entry::render(&entry)?.as_bytes())?;
 
     let (mtime, size) = stat_of(&path)?;
     state.with_index(|index| index.upsert_entry(&entry, &path.to_string_lossy(), mtime, size))?;
     Ok(entry)
+}
+
+#[tauri::command]
+pub async fn create_entry(state: State<'_, AppState>, date: String) -> Result<Entry> {
+    create_entry_at(state.inner(), &date, "", "")
 }
 
 #[tauri::command]

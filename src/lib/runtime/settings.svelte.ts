@@ -20,6 +20,8 @@ class SettingsStore {
   fonts = $state<FontCatalog>({ system: [] })
   loaded = $state(false)
   panelOpen = $state(false)
+  /** 空间管理（导入日记 + 看占用）：和设置一样是全局弹层，只存一个布尔 */
+  spaceOpen = $state(false)
 
   get hasRoot(): boolean {
     return !!this.value.root_dir

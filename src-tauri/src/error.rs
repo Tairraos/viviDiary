@@ -18,6 +18,9 @@ pub enum AppError {
     NotFound(String),
     /// 参数不合法
     Invalid(String),
+    /// 外部服务请求失败（LLM 探活、模型列表等）。单独一类：它不是「参数错」，
+    /// 提示条里也不该出现「参数不合法：」这种前缀
+    Net(String),
 }
 
 impl AppError {
@@ -30,6 +33,7 @@ impl AppError {
             AppError::MediaInBody(_) => "media_in_body",
             AppError::NotFound(_) => "not_found",
             AppError::Invalid(_) => "invalid",
+            AppError::Net(_) => "net",
         }
     }
 
@@ -48,6 +52,7 @@ impl fmt::Display for AppError {
             AppError::MediaInBody(m) => write!(f, "正文不能包含图片或视频（发现 {m}），请改用附件栏"),
             AppError::NotFound(m) => write!(f, "未找到：{m}"),
             AppError::Invalid(m) => write!(f, "参数不合法：{m}"),
+            AppError::Net(m) => write!(f, "{m}"),
         }
     }
 }

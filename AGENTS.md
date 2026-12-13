@@ -36,7 +36,7 @@ pnpm build          # 前端构建
 pnpm check          # svelte-check 类型检查
 pnpm lint           # eslint
 pnpm test           # 结构门禁 + 前端单测
-cd src-tauri && cargo test   # Rust 单测（55 个，覆盖 V1–V4/V6/V7/V8/V10/V12/V13）
+cd src-tauri && cargo test   # Rust 单测（65 个，覆盖 V1–V16）
 pnpm arch           # 只跑结构门禁
 pnpm guard:version  # 三处版本号一致性
 pnpm release:local  # 升版本 + 构建 .app → release/
@@ -53,7 +53,7 @@ pnpm clean:all      # 全量清理（会触发重新编译）
 | `src/lib/service/` | 无状态用例：entries / media / versions / ai |
 | `src/lib/runtime/` | runes 单例 store + 时序（60 秒自动保存、小时快照、外部改动轮询、文件拖放）；`entry-ops.ts` 管「哪一天」的规则，`title-ai.ts` 管 AI 起标题 |
 | `src/lib/ui/` | Svelte 组件：侧栏三视图、Milkdown 编辑器、附件栏、弹层 |
-| `src-tauri/src/` | Rust：`fs` `entry` `text` `image` `attachment` `index` `versions` `archive` `history` `pending` `llm` `settings` `state` `fonts` + 按域拆分的命令模块（含 `commands_ai`） |
+| `src-tauri/src/` | Rust：`fs` `entry` `text` `image` `attachment` `index` `versions` `archive` `history` `pending` `llm` `llm_probe` `import` `import_run` `settings` `state` `fonts` + 按域拆分的命令模块（含 `commands_ai` / `commands_import`） |
 | `scripts/` | 门禁与发布脚本 |
 | `docs/` | 记录系统（需求、设计、计划、CI 决定） |
 | `~/.viviDiary/` | 本机私有数据：`settings.json`（600）、`versions/<sha>.zst`（历史内容）；**不进仓库、不进 iCloud** |

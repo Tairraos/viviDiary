@@ -42,15 +42,15 @@ fn load(root: &Path, id: &str) -> Result<Entry> {
     entry::parse(&text)
 }
 
-#[tauri::command]
-pub async fn attach_paths(
-    state: State<'_, AppState>,
-    id: String,
+/// 把一批本地文件挂到某篇日记上。界面上的「添加附件」与导入共用这一条。
+pub(crate) async fn attach_to(
+    state: &AppState,
+    id: &str,
     paths: Vec<String>,
 ) -> Result<AttachResult> {
     let root = state.root()?;
-    let mut current = load(&root, &id)?;
-    let dir = entry::assets_dir(&root, &id)?;
+    let mut current = load(&root, id)?;
+    let dir = entry::assets_dir(&root, id)?;
     let mut notes = Vec::new();
     let mut added = 0usize;
 
@@ -62,6 +62,12 @@ pub async fn attach_paths(
         }
         match attachment::ingest_path(&dir, &current.attachments, &src) {
             Ok((att, mut n)) => {
+                // 同一内容重复添加时后端会复用原文件，这里别再往 front-matter 里塞一行
+                if current.attachments.iter().any(|a| a.file == att.file) {
+                    notes.push(format!("{} 已在附件栏里，未重复添加", src.display()));
+                    notes.append(&mut n);
+                    continue;
+                }
                 current.attachments.push(att);
                 added += 1;
                 notes.append(&mut n);
@@ -71,12 +77,21 @@ pub async fn attach_paths(
     }
 
     current.updated = entry::now_iso();
-    persist(&state, &root, &current)?;
+    persist(state, &root, &current)?;
     Ok(AttachResult {
         attachments: current.attachments,
         added,
         notes,
     })
+}
+
+#[tauri::command]
+pub async fn attach_paths(
+    state: State<'_, AppState>,
+    id: String,
+    paths: Vec<String>,
+) -> Result<AttachResult> {
+    attach_to(state.inner(), &id, paths).await
 }
 
 /// 剪贴板截图：webview 拿到 Blob 后转 base64 传来，这里解码走同一条压缩管线。

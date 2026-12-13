@@ -1,7 +1,8 @@
 // 「这篇日记属于哪一天」的全部规则。
 //
-// 日期是 id 的一部分（`2026-12-12-01`），所以改日期必然换 id；反过来，没设日期的
-// 草稿根本没有 id —— 它只活在内存里，一个字都不会落盘。这两条规则只在这里实现，
+// 日期是 id 的一部分（`2026-12-12-01`），所以改日期必然换 id，五处要一起搬。
+// 0.1.14 起新写日记**永远是当天**（今天已有就是当天的第二篇），不再有「日期未知的草稿」：
+// 少一层「没有 id 的临时态」，保存路径只剩一条。规则仍然只在这里实现，
 // 免得各处各写一遍「先搬文件还是先改索引」。
 //
 // 这里只用工作区的公开状态：私有计时器仍旧留在 Workspace 里。
@@ -37,7 +38,7 @@ export async function refresh(ws: WS) {
   }
 }
 
-/** 置空：换日记、丢草稿都走这里，别让某处只清一半 */
+/** 置空：换日记、打开空白日都走这里，别让某处只清一半 */
 function clear(ws: WS) {
   ws.activeId = null
   ws.active = null
@@ -46,12 +47,6 @@ function clear(ws: WS) {
   ws.body = ''
   ws.dirty = false
   ws.lastSaved = ''
-}
-
-/** 草稿里有字却要走开 = 这些字要没了。不拦，但必须说一声 */
-export function dropDraft(ws: WS) {
-  if (!ws.draft) return
-  if (ws.title.trim() || ws.body.trim()) toasts.warn('未设日期的草稿已丢弃')
 }
 
 /**
@@ -68,7 +63,6 @@ function adopt(ws: WS, loaded: LoadedEntry) {
   ws.body = loaded.entry.body
   ws.lastSaved = loaded.entry.updated
   ws.dirty = false
-  ws.draft = false
   ws.missingDate = null
 }
 
@@ -87,33 +81,14 @@ async function afterAdopt(ws: WS) {
   await history.refresh(ws.activeId)
 }
 
-/** 新写日记：今天还没写过就直接写今天；写过了就开一张日期未知的草稿 */
+/** 新写日记：永远是当天。今天已经写过就是当天的第二篇（`-02`），序号由后端顺延 */
 export async function newEntry(ws: WS) {
-  const today = todayISO()
-  if (ws.entries.some((e) => e.date === today)) await newDraft(ws)
-  else await createOn(ws, today)
-}
-
-/**
- * 日期未知的草稿。
- *
- * 没有日期就没有 id，没有 id 就没有文件——所以它永远不会被自动保存碰到，
- * 只有在标题行右侧定下日期时才会真正落盘。
- */
-export async function newDraft(ws: WS) {
-  await ws.endSession()
-  dropDraft(ws)
-  clear(ws)
-  ws.draft = true
-  ws.draftSeq += 1
-  ws.missingDate = null
-  history.close()
+  await createOn(ws, todayISO())
 }
 
 /** 在某一天新建一篇空白日记并切过去 */
 export async function createOn(ws: WS, date: string) {
   await ws.endSession()
-  dropDraft(ws)
   try {
     adopt(ws, await makeEntry(date))
   } catch (e) {
@@ -123,30 +98,9 @@ export async function createOn(ws: WS, date: string) {
   await afterAdopt(ws)
 }
 
-/** 草稿定下日期 = 建一篇这一天的日记，再把内存里的字搬进去 */
-async function materialize(ws: WS, date: string) {
-  const title = ws.title
-  const body = ws.body
-  let loaded: LoadedEntry
-  try {
-    loaded = await makeEntry(date)
-  } catch (e) {
-    fail(e)
-    return
-  }
-  // 这一整段不能插 await：id 与正文要落在同一帧，编辑器才会一次挂载就拿到完整内容
-  adopt(ws, loaded)
-  ws.title = title
-  ws.body = body
-  ws.dirty = title !== '' || body !== ''
-  if (ws.dirty) await ws.flush()
-  await afterAdopt(ws)
-}
-
-/** 改日期：已有日记交给后端整体搬家；草稿则是「先建再填」 */
+/** 改日期：交给后端整体搬家（文件、附件、历史、索引、版本一起走） */
 export async function setDate(ws: WS, date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return
-  if (ws.draft) return materialize(ws, date)
   if (!ws.activeId || ws.active?.date === date) return
   const id = ws.activeId
   // 先落盘：搬过去的是磁盘上的内容，内存里的改动不写进去就白改了
@@ -166,9 +120,7 @@ export async function setDate(ws: WS, date: string) {
 export async function showMissing(ws: WS, date: string) {
   if (!ws.editing && ws.missingDate === date) return
   await ws.endSession()
-  dropDraft(ws)
   clear(ws)
-  ws.draft = false
   ws.missingDate = date
   history.close()
 }

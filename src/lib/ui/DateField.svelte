@@ -1,57 +1,90 @@
 <script lang="ts">
   import { workspace } from '../runtime/workspace.svelte.ts'
+  import { humanDate } from '../types/date.ts'
+  import DatePicker from './DatePicker.svelte'
+  import Icon from './Icon.svelte'
 
   /**
    * 这篇日记的日期。
    *
-   * 草稿没有日期，框里就空着——空着本身就是提醒：日期没定就不落盘。
-   * 改这个输入框等于给这篇日记换日期（后端连文件、附件、历史一起搬）。
+   * 用自家中文日历而不是原生 `input[type=date]`：原生那个的日期格式跟着系统语言走，
+   * 留白和圆角也没法跟侧栏对齐，缩在标题行里像一颗钉子。这里的按钮尺寸、圆角、
+   * hover 底色都和侧栏条目一致，点开是中文月历，有日记的日期还带小圆点。
    */
   const date = $derived(workspace.active?.date ?? '')
+  let open = $state(false)
+  let wrap = $state<HTMLDivElement | null>(null)
+
+  // 点外面就收起：日历不该挡着正文还留着
+  $effect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (wrap && !wrap.contains(e.target as Node)) open = false
+    }
+    window.addEventListener('mousedown', onDown)
+    return () => window.removeEventListener('mousedown', onDown)
+  })
+
+  function pick(next: string) {
+    open = false
+    if (next !== date) void workspace.setDate(next)
+  }
 </script>
 
-<input
-  class="date"
-  class:unknown={!date}
-  type="date"
-  value={date}
-  min="2000-01-01"
-  max="2100-12-31"
-  title={date
-    ? '这篇日记的日期——改了会把文件挪到那一天'
-    : '日期未知：这篇日记还不会保存，先定个日期'}
-  aria-label="日记日期"
-  onchange={(e) => workspace.setDate(e.currentTarget.value)}
-/>
+<div class="wrap" bind:this={wrap}>
+  <button
+    class="date"
+    class:unknown={!date}
+    title={date
+      ? '这篇日记的日期——改了会把文件、附件、历史一起挪到那一天'
+      : '还没有日期：先定个日期'}
+    aria-label="日记日期"
+    aria-haspopup="dialog"
+    aria-expanded={open}
+    onclick={() => (open = !open)}
+  >
+    <span>{date ? humanDate(date) : '选择日期'}</span>
+    <Icon name="chevron-down" size={12} />
+  </button>
+
+  {#if open}
+    <DatePicker {date} onpick={pick} onclose={() => (open = false)} />
+  {/if}
+</div>
 
 <style>
-  /* 原生日期框自带的边框/底色太抢眼，退成「一行小字 + 悬停才出现底色」 */
-  .date {
-    height: 22px;
-    padding: 0 3px;
-    border: 1px solid transparent;
-    border-radius: 5px;
-    background: transparent;
-    font-size: 11.5px;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-    outline: none;
-    cursor: pointer;
+  .wrap {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
   }
 
-  .date:hover {
+  /* 和侧栏条目同一套观感：圆角 6、hover 才出底色、字色是次要文字 */
+  .date {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .date:hover,
+  .date[aria-expanded='true'] {
     background: var(--hover);
     color: var(--fg);
   }
 
-  .date:focus {
-    border-color: var(--border);
-    background: var(--bg);
-    color: var(--fg);
+  .date.unknown {
+    color: var(--danger);
   }
 
-  /* 日期未知 = 这篇还不会保存，比普通状态更要紧 */
-  .unknown {
+  .date.unknown:hover {
     color: var(--danger);
   }
 </style>

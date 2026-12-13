@@ -6,10 +6,10 @@
 
 | 状态 | 位置 | 理由 |
 |---|---|---|
-| 当前日记、草稿正文、脏标记、保存时序 | `runtime/workspace.svelte.ts` | 只有一处能决定「何时写盘」，散开必然出现竞态 |
+| 当前日记、标题正文、脏标记、保存时序 | `runtime/workspace.svelte.ts` | 只有一处能决定「何时写盘」，散开必然出现竞态 |
 | 条目列表、冲突副本、跳过计数 | 同上 | 与保存同源 |
-| 日期未知的草稿、点中的空白日 | 同上 + `runtime/entry-ops.ts` | 草稿没有 id 就不可能落盘，这条不变量必须和保存逻辑同源 |
-| 设置、字体目录、字号 | `runtime/settings.svelte.ts` | 改动即生效，要能立刻写 CSS 变量 |
+| 点中的空白日、新写/改日期 | 同上 + `runtime/entry-ops.ts` | 「没有 id 就不落盘」这条不变量必须和保存逻辑同源 |
+| 设置、字体目录、字号、两个弹层开关（设置 / 空间管理） | `runtime/settings.svelte.ts` | 改动即生效，要能立刻写 CSS 变量；弹层开关要能被侧栏和快捷键同时拨 |
 | 搜索词与命中 | `runtime/search.svelte.ts` | 输入防抖与结果生命周期独立于编辑 |
 | 历史（本地快照 + 云端周版本）、面板开关 | `runtime/history.svelte.ts` | 两份来源不同的历史要一起展示；恢复动作只返回 `Entry`，落状态统一在 workspace |
 | 未下载文件计数、启动弹窗、下载复查 | `runtime/pending.svelte.ts` | 下载是异步的，复查节奏集中在一处 |
@@ -106,20 +106,34 @@ id 形如 `2026-12-12-01`，文件在 `entries/<年>/<id>.md`，附件目录 `en
 云端周历史 `_history/<年>/<id>/<周>.md`。**改日期 = 换 id**，这五处必须一起搬，漏一处就是
 「日记还在，附件没了」。所以这件事只有一个入口：`entry-ops.setDate()` → `change_entry_date`。
 
-**草稿是反过来用的同一个事实**：没有日期就没有 id，没有 id 就没有文件。于是「日期未知的日记
-不允许保存」不需要任何额外的标志位去拦——`flush` / `snapshotNow` / `endSession` / `flushNow`
-的第一句都是 `if (!this.activeId) return`。`#touch()` 对草稿只把 `dirty` 亮起来，不排任何定时器。
+**同一条事实顺手把「没打开日记就写盘」也挡掉了**：没有 id 就没有文件，所以 `flush` /
+`snapshotNow` / `endSession` / `flushNow` 的第一句都是 `if (!this.activeId) return`；
+`#touch()` 在没有 id 时只把 `dirty` 亮起来，不排任何定时器。
+
+0.1.14 去掉了「日期未知的草稿」那一层：`draft` / `draftSeq` 全部删除，新写日记**永远是当天**。
+少一个「没有 id 的临时态」，就不用再为它维护「不许保存」的一串特例，编辑器也不会因为
+`activeId` 一直是 `null` 而需要换 key 重挂。
 
 | 动作 | 走哪条路 |
 |---|---|
-| `新写日记` / `Cmd+N`，今天还没写过 | `entry-ops.newEntry` → `createOn(今天)` |
-| 同上，今天已经有日记 | `entry-ops.newEntry` → `newDraft()`：`draft = true`、`activeId = null`、`draftSeq += 1` |
-| 草稿定下日期 | `entry-ops.materialize`：`createOn` + 把内存里的标题正文写进去 |
-| 已有日记改日期 | `flush()` → `changeDate(id, date)` → 换 id、`watchFrom(newId)`、重读历史 |
+| `新写日记` / `Cmd+N` | `entry-ops.newEntry` → `createOn(今天)`；今天已有日记就由后端顺延成 `-02` |
+| 改已有日记的日期 | `flush()` → `changeDate(id, date)` → 换 id、`watchFrom(newId)`、重读历史 |
 | 点没有日记的日历格子 | `entry-ops.showMissing`：只记下 `missingDate`，什么都不建 |
 
-`draftSeq` 是给编辑器 key 用的：连开两张草稿时 `activeId` 都是 `null`，不换 key 的话第二张
-草稿里会留着第一张的字。
+编辑器重建键是 `${activeId}:${mode}`：换日记、换模式整体重建，同一天的第二篇也自然换 key
+（id 不同）。
+
+## 5.3 日期选择器是自绘的，不用原生 input
+
+原生 `input[type=date]` 的月份缩写、内边距、日历弹层由系统画，跟着系统语言走，没法跟侧栏
+对齐。所以 `DateField` 只负责一个按钮（`2026年12月13日 周六`），点开的 `DatePicker` 用
+`monthGrid()` 自己排七列，规矩和左侧日历一致：周一开头、有日记带点、今天描边。
+
+- 弹层的年月游标只在**挂载时**取一次 `date || today`，且用 `untrack()` 读 prop——翻月是弹层
+  内部状态，不该反过来改这篇日记的日期。
+- 点外部收起（`window` 上挂 `mousedown`，`$effect` 负责解绑），`Esc` 收起并 `stopPropagation`，
+  否则会连带关掉别的东西。
+- 选中即 `workspace.setDate()`，然后立刻关闭；同一天点一下是空操作。
 
 ## 6. 时序规则
 
@@ -130,7 +144,7 @@ id 形如 `2026-12-12-01`，文件在 `entries/<年>/<id>.md`，附件目录 `en
 | 版本快照 | 编辑中**每小时**（`setInterval`，连续打字不漏；有更新才留，同一小时只留最新） | `workspace.#armSnapshot` |
 | 版本快照 | 会话结束（空闲 5 分钟 / 切走 / 关窗） | `workspace.endSession` |
 | 外部改动检查 | 每 25 秒查一次 mtime | `runtime/external-watch.ts`（自己落盘后要 `watchFrom` 挪基准点，否则下一次检查会把自己的写入当成外部改动） |
-| 草稿 | 不排任何定时器 | `workspace.#touch` 里 `if (!this.activeId) return` |
+| 没打开日记（`activeId` 为空） | 不排任何定时器 | `workspace.#touch` 里 `if (!this.activeId) return` |
 | 未下载复查 | 下载后每 4 秒扫一次，最多 20 轮 | `pending.#watchDownloads` |
 | 搜索 | 输入防抖 180ms | `search.setQuery` |
 | 菜单动作 | 原生菜单 → 事件 → `act()`，同动作 300ms 去重 | `runtime/menu.ts` / `App.svelte` |

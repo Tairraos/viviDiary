@@ -67,6 +67,21 @@ export function monthGrid(y: number, m: number, counts: Map<string, DayCell>): M
   return { month: m, label: `${m} 月`, weeks }
 }
 
+/** `2026-12-13` → `周六`（周一为一周第一天） */
+export function weekdayName(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  if (!y || !m || !d) return ''
+  const dow = new Date(y, m - 1, d).getDay() // 0 = 周日
+  return `周${WEEKDAYS[(dow + 6) % 7]}`
+}
+
+/** `2026-12-13` → `2026年12月13日 周六`：标题行右侧用中文，别把 ISO 串直接甩给用户 */
+export function humanDate(date: string): string {
+  const [y, m, d] = date.split('-')
+  if (!y || !m || !d) return date
+  return `${y}年${Number(m)}月${Number(d)}日 ${weekdayName(date)}`
+}
+
 /** 颜色深浅档位：0 无日记，1–4 随当日篇数递增 */
 export function heatLevel(count: number): number {
   if (count <= 0) return 0
@@ -189,5 +204,6 @@ export function formatDateTime(iso: string): string {
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
-  return `${(n / 1048576).toFixed(1)} MB`
+  if (n < 1024 * 1024 * 1024) return `${(n / 1048576).toFixed(1)} MB`
+  return `${(n / 1073741824).toFixed(2)} GB`
 }
