@@ -95,6 +95,7 @@
 | 2026-12-13 | 空间管理加「自动生成标题」勾选框：`import_folder` 增 `auto_title` 参数，`import::split_untitled` 决定「只有日期没标题」的文件留不留，留下的逐篇调 `llm::suggest_title`；没配 LLM 时勾选框禁用 | 用户要求「勾上时无标题的日期调 LLM 起标题」；把「留不留」做成纯函数才测得动，且扫描阶段不该替用户拍这个板 |
 | 2026-12-13 | 空间管理弹层拆出 `ImportSummary.svelte`（命名约定 + 导入结果） | 加勾选框后 `SpaceDialog.svelte` 345 行 > R3 的 300，按域拆而不是抬阈值 |
 | 2026-12-13 | 版本升到 **1.0.0**：需求 V1–V17 全部落地、能力集稳定（文件即日记、三视图、附件、版本、导入、LLM 起标题），此后按 SemVer 走 minor / patch | 用户明确「升级到 1.0.0」；0.x 阶段用来改核心结构，1.0 之后改行为要写迁移 |
+| 2026-12-13 | **工作流每个 job 在 checkout 前先 `git config --global init.defaultObjectFormat sha256`**：本仓库是 SHA-256 对象格式，runner 的 git 默认 init 成 sha1，checkout 直接 `mismatched algorithms: client sha1; server sha256` | 远端仓库格式改不了（`git push` 回 sha1 会被拒：`the receiving end does not support this repository's hash algorithm`），本地转 sha1 也推不上去；改 runner 的默认 init 格式是唯一不动历史、不动仓库名的解法 |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

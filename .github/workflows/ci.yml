@@ -14,10 +14,11 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      # 同上：按 ref 取件，不按裸 sha
+      # 本仓库是 SHA-256 对象格式：runner 的 git 默认 init 成 sha1，
+      # actions/checkout 一进去就 `mismatched algorithms`。让它默认 sha256 即可。
+      - name: git init 默认 SHA-256
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || 'master' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -33,10 +34,11 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     steps:
-      # 同上：按 ref 取件，不按裸 sha
+      # 本仓库是 SHA-256 对象格式：runner 的 git 默认 init 成 sha1，
+      # actions/checkout 一进去就 `mismatched algorithms`。让它默认 sha256 即可。
+      - name: git init 默认 SHA-256
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || 'master' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -52,10 +54,11 @@ jobs:
     name: build
     runs-on: macos-14
     steps:
-      # 同上：按 ref 取件，不按裸 sha
+      # 本仓库是 SHA-256 对象格式：runner 的 git 默认 init 成 sha1，
+      # actions/checkout 一进去就 `mismatched algorithms`。让它默认 sha256 即可。
+      - name: git init 默认 SHA-256
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || 'master' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10

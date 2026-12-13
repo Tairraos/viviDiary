@@ -23,11 +23,11 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
-      # 显式给分支名：本仓库是 SHA-256 对象格式，Actions 按裸 sha 取件会
-      # `couldn't find remote ref`，按分支 ref 取件才走得通（见 docs/CI.md）
+      # 本仓库是 SHA-256 对象格式：runner 的 git 默认 init 成 sha1，
+      # actions/checkout 一进去就 `mismatched algorithms`。让它默认 sha256 即可。
+      - name: git init 默认 SHA-256
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: master
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,11 +39,11 @@ jobs:
     needs: guard
     runs-on: macos-14
     steps:
-      # 显式给分支名：本仓库是 SHA-256 对象格式，Actions 按裸 sha 取件会
-      # `couldn't find remote ref`，按分支 ref 取件才走得通（见 docs/CI.md）
+      # 本仓库是 SHA-256 对象格式：runner 的 git 默认 init 成 sha1，
+      # actions/checkout 一进去就 `mismatched algorithms`。让它默认 sha256 即可。
+      - name: git init 默认 SHA-256
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-        with:
-          ref: master
 
       - uses: pnpm/action-setup@v4
         with:
