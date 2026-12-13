@@ -320,6 +320,9 @@ cargo test            # 单元测试
 
 **CI**：`.github/workflows/ci.yml` 在每个 push 跑 lint / 结构门禁 / 单测 / 构建；`.github/workflows/release.yml` 只在手动 `workflow_dispatch` 时产出 macOS arm64 `.dmg` 并直接正式发布。
 
+- 本仓库是 **SHA-256 对象格式**，而 runner 的 git 默认 `init` 成 sha1，所以每个 job 在 `actions/checkout` 之前先 `git config --global init.defaultObjectFormat sha256`（否则报 `mismatched algorithms: client sha1; server sha256`）。
+- 构建机用 `macos-15`（`macos-14` 已下线）；pnpm 版本只由 `package.json` 的 `packageManager` 定，workflow 里不再重复写。
+
 ## 已知限制与后续计划
 
 | 项 | 说明 | 计划 |

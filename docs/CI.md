@@ -34,7 +34,7 @@
 | `.github/workflows/ci.yml` | `push` 到 main、`pull_request` | 基础门禁三件套：lint（format:check + eslint）/ test（arch + vitest）/ build（vite build + cargo check）。不产出发行物 |
 | `.github/workflows/release.yml` | **仅 `workflow_dispatch`**（显式要求时手动触发） | guard 校验版本 → macOS arm64 构建 → `.dmg` → 直接正式发布 |
 
-- **目标平台对应**：单 job `build-macos-arm64`，`runs-on: macos-14`，`--target aarch64-apple-darwin --bundles dmg`。matrix 中不存在 windows / ubuntu 行，也不做 x86_64 与 universal。
+- **目标平台对应**：单 job `build-macos-arm64`，`runs-on: macos-15`（`macos-14` 已于 2026 下线，2026-12-13 改），`--target aarch64-apple-darwin --bundles dmg`。matrix 中不存在 windows / ubuntu 行，也不做 x86_64 与 universal。
 - **发布方式对应**：`releaseDraft: false`（直接正式发布）。guard job 内不存在 `--draft=false` 之类的草稿转正兜底。
 - **版本一致性**：`scripts/guard-version.mjs` 校验 `package.json` == `Cargo.toml[package].version` == `tauri.conf.json.version` == 手动输入的 version，任一不等直接失败。
 - **签名状态**：无 Apple 开发者证书，CI 产物未签名、未公证。首次打开需右键 → 打开。已在 Release 说明中写明。
