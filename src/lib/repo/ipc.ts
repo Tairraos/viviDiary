@@ -52,7 +52,9 @@ export const api = {
   // 空间管理：导入与占用
   spaceReport: () => invoke<SpaceReport>('space_report'),
   pickImportFolder: () => invoke<string | null>('pick_import_folder'),
-  importFolder: (path: string) => invoke<ImportReport>('import_folder', { path }),
+  /** `autoTitle`：勾选后，只有日期没标题的文件会调 LLM 起标题（后端没配 LLM 就照旧跳过） */
+  importFolder: (path: string, autoTitle: boolean) =>
+    invoke<ImportReport>('import_folder', { path, autoTitle }),
 
   // 附件
   attachPaths: (id: string, paths: string[]) => invoke<AttachResult>('attach_paths', { id, paths }),

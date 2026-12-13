@@ -106,10 +106,13 @@ pub async fn pick_import_folder(app: AppHandle) -> Result<Option<String>> {
     Ok(Some(path.to_string_lossy().to_string()))
 }
 
+/// `auto_title`：弹层里那个勾选框。勾上时，文件名只有日期（没标题）的会被留下来，
+/// 逐篇调 LLM 起标题；没勾就照旧跳过并计数。
 #[tauri::command]
 pub async fn import_folder(
     state: State<'_, AppState>,
     path: String,
+    auto_title: bool,
 ) -> Result<ImportReport> {
-    import_run::apply(&state, Path::new(&path)).await
+    import_run::apply(&state, Path::new(&path), auto_title).await
 }

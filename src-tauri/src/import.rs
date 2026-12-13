@@ -3,7 +3,8 @@
 //! 真正写盘的执行部分在 `import_run.rs`。
 //!
 //! 约定只有两条（用户定的）：
-//! - 文字：`YYYY-MM-DD 标题.md` / `.txt`
+//! - 文字：`YYYY-MM-DD 标题.md` / `.txt`；**只有日期没有标题也先留着**，
+//!   导不导入取决于弹层里那个「自动生成标题」勾选（执行阶段才知道，见 `import_run`）
 //! - 媒体：`YYYY-MM-DD 序号.jpg` / `.png` / `.mp4`（序号决定同一天里的顺序）
 //!
 //! 按日期分组：文字各成一篇（同一天多篇就顺延序号），媒体挂到当天**第一篇**；
@@ -106,12 +107,12 @@ pub fn scan(dir: &Path) -> Result<Scan> {
 
         if DOC_EXTS.contains(&ext.as_str()) {
             match split_name(stem) {
-                Some((date, title)) if !title.is_empty() => out.docs.push(DocFile {
+                // 标题可能为空：扫描只管「日期认得出来」，导入与否由调用方按勾选决定
+                Some((date, title)) => out.docs.push(DocFile {
                     date,
                     title,
                     path: path.to_path_buf(),
                 }),
-                Some(_) => out.count_ignored(path, "文件名里只有日期，没有标题"),
                 None => out.count_ignored(path, "文件名不是 `YYYY-MM-DD 标题`"),
             }
             continue;
@@ -159,6 +160,17 @@ impl Scan {
                 .push(format!("{}（{why}）", path.file_name().unwrap_or_default().to_string_lossy()));
         }
     }
+}
+
+/// 把「只有日期、没有标题」的文件分出来。
+///
+/// 勾了「自动生成标题」就全留下（执行阶段逐篇调 LLM）；没勾就交回去计数跳过——
+/// 交给调用方而不是扫描时丢掉，是因为这件事只有拿到用户勾选后才说得清。
+pub fn split_untitled(docs: Vec<DocFile>, auto_title: bool) -> (Vec<DocFile>, Vec<DocFile>) {
+    if auto_title {
+        return (docs, Vec::new());
+    }
+    docs.into_iter().partition(|d| !d.title.is_empty())
 }
 
 /// 同一天要导入的东西
@@ -233,6 +245,25 @@ mod tests {
         let day = days.get("2024-03-05").unwrap();
         assert_eq!(day.docs.len(), 1);
         assert_eq!(day.media.len(), 2);
+    }
+
+    #[test]
+    fn untitled_docs_are_split_by_the_checkbox() {
+        let mk = |title: &str| DocFile {
+            date: "2024-03-05".into(),
+            title: title.into(),
+            path: PathBuf::from(format!("{title}.md")),
+        };
+        let docs = vec![mk("春天的雨"), mk("")];
+
+        let (kept, dropped) = split_untitled(docs.clone(), false);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(dropped.len(), 1);
+        assert!(dropped[0].title.is_empty());
+
+        let (kept, dropped) = split_untitled(docs, true);
+        assert_eq!(kept.len(), 2);
+        assert!(dropped.is_empty());
     }
 
     #[test]

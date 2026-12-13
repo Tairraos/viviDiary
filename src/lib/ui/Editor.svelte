@@ -78,21 +78,16 @@
 {:else}
   <div class="pane" role="presentation" {onpaste}>
     <!--
-      deep：整条 40px 都能拖动窗口（点空白、点两侧留白都算）。
-      Tauri 的 drag.js 会先看命中的元素——input / button 这类可点元素没带这个属性就直接
-      拦住拖动，所以标题输入框照样能点进去编辑、选词，不会变成拖窗口。
+      顶部 40px 只放三个图标（历史 / 模式 / 删除），其余整条都是拖动区：
+      deep 让点空白、点两侧留白都能拖窗口。Tauri 的 drag.js 会先看命中的元素——
+      input / button 这类可点元素没带这个属性就直接拦住拖动，所以标题输入框
+      照样能点进去编辑、选词，不会变成拖窗口。
+
+      标题、日期、格式栏整体下移 40px（0.1.15 用户要求）：顶部这一带要能按住拖窗口，
+      塞输入框等于把拖动区切成碎片。
     -->
     <header class="titlebar" data-tauri-drag-region="deep">
-      <input
-        class="title"
-        type="text"
-        placeholder="给今天起个标题…"
-        value={workspace.title}
-        oninput={(e) => workspace.setTitle(e.currentTarget.value)}
-        spellcheck="false"
-      />
       <div class="tools">
-        <DateField />
         <!-- 有历史才出现：没历史时显示一个点不动的图标只会让人以为坏了 -->
         {#if history.hasAny && workspace.activeId}
           <button
@@ -126,6 +121,19 @@
         {/if}
       </div>
     </header>
+
+    <!-- 下移 40px 的这一行：标题 + 日期。它不再是拖动区 -->
+    <div class="head">
+      <input
+        class="title"
+        type="text"
+        placeholder="给今天起个标题…"
+        value={workspace.title}
+        oninput={(e) => workspace.setTitle(e.currentTarget.value)}
+        spellcheck="false"
+      />
+      <DateField />
+    </div>
 
     <FormatToolbar />
 
@@ -179,12 +187,26 @@
     background: var(--panel);
   }
 
-  /* 顶部这一行同时是窗口拖动区：标题输入框不带动效属性，点它就能直接编辑/选词 */
+  /* 顶部 40px 是纯粹的窗口拖动区，只有最右边三个图标可点。
+     负 margin 把它撑到面板左右边缘，那 28px 留白也能拖窗口 */
   .titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    height: 40px;
+    margin: 0 -28px;
+    padding: 0 28px;
+    flex: none;
+  }
+
+  /* 标题行：标题输入框 + 日期，紧跟在那 40px 拖动条下面 */
+  .head {
     display: flex;
     align-items: center;
     gap: 10px;
     height: 40px;
+    flex: none;
   }
 
   /* 标题栏字号固定为「3 级字号下的 H5」= 18px：它是界面的一部分，

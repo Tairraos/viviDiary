@@ -133,6 +133,10 @@ export interface ImportReport {
   attachments: number
   skipped: number
   ignored: number
+  /** 没有标题、靠 LLM 起出来的篇数 */
+  titled: number
+  /** 没有标题又没勾「自动生成标题」而被跳过的文件数 */
+  untitled: number
   notes: string[]
   first_date: string | null
 }

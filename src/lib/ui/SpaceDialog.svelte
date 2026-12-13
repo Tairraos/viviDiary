@@ -6,6 +6,7 @@
   import { workspace } from '../runtime/workspace.svelte.ts'
   import { formatBytes } from '../types/date.ts'
   import { toAppError, type ImportReport, type SpaceReport } from '../types/models.ts'
+  import ImportSummary from './ImportSummary.svelte'
 
   /**
    * 空间管理：看一眼占了多少，再把别处的日记搬进来。
@@ -17,6 +18,14 @@
   let report = $state<ImportReport | null>(null)
   let busy = $state(false)
   let error = $state('')
+  /** 勾上才给「只有日期没标题」的文件调 LLM 起标题；没配 LLM 时这个框不可勾 */
+  let autoTitle = $state(false)
+  const llmReady = $derived(settings.llmReady)
+
+  // 配置可能在弹层开着时被改掉（比如另一个窗口），没配好就当它从没勾过
+  $effect(() => {
+    if (!llmReady) autoTitle = false
+  })
 
   async function refresh() {
     try {
@@ -37,7 +46,7 @@
       const dir = await importer.pickFolder()
       if (!dir) return
       busy = true
-      const out = await importer.importFolder(dir)
+      const out = await importer.importFolder(dir, autoTitle)
       report = out
       await workspace.refresh()
       await refresh()
@@ -98,27 +107,22 @@
         </button>
         <span class="hint">选一个文件夹，递归读取里面的 md / txt / jpg / png / mp4</span>
       </div>
-      <ul class="rules">
-        <li>文字：<code>YYYY-MM-DD 标题.md</code> 或 <code>.txt</code>，一篇文件即一篇日记</li>
-        <li>媒体：<code>YYYY-MM-DD 序号.jpg</code> / <code>.png</code> / <code>.mp4</code>，按序号排进当天第一篇的附件栏</li>
-        <li>源文件夹只读：不移动、不删除、不改名；同一天同标题同正文不会重复导入</li>
-      </ul>
-      {#if report}
-        <div class="result">
-          <p class="sum">
-            新增 <b>{report.entries}</b> 篇 · 附件 <b>{report.attachments}</b> 个
-            {#if report.skipped}· 跳过 <b>{report.skipped}</b> 篇已存在{/if}
-            {#if report.ignored}· 忽略 <b>{report.ignored}</b> 个不符合命名的文件{/if}
-          </p>
-          {#if report.notes.length > 0}
-            <ul class="notes">
-              {#each report.notes as n (n)}
-                <li>{n}</li>
-              {/each}
-            </ul>
-          {/if}
-        </div>
-      {/if}
+
+      <!-- 只有日期没标题的文件平时会被跳过；勾上这里就让 LLM 给它们起一个 -->
+      <label class="check" class:off={!llmReady}>
+        <input
+          type="checkbox"
+          bind:checked={autoTitle}
+          disabled={!llmReady || busy}
+        />
+        <span class="name">自动生成标题</span>
+        <span class="sub">
+          {llmReady
+            ? '文件名只有日期、没有标题的，导入时调 LLM 起一个（正文会发给你配置的接口）'
+            : '要先在设置里配好 LLM 才能勾'}
+        </span>
+      </label>
+      <ImportSummary {report} />
       {#if error}
         <p class="bad">{error}</p>
       {/if}
@@ -233,40 +237,31 @@
     color: var(--faint);
   }
 
-  .rules {
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check input {
+    width: 13px;
+    height: 13px;
     margin: 0;
-    padding-left: 18px;
+    accent-color: var(--accent);
+    flex: none;
+  }
+
+  .check .sub {
     font-size: 11px;
-    line-height: 1.75;
     color: var(--faint);
   }
 
-  .result {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 9px 11px;
-    border: 1px solid var(--border-soft);
-    border-radius: 8px;
-    background: var(--bg);
-  }
-
-  .sum {
-    margin: 0;
-    font-size: 11.5px;
-    color: var(--fg);
-  }
-
-  .sum b {
-    font-family: var(--font-code);
-    font-weight: 600;
-  }
-
-  .notes {
-    margin: 0;
-    padding-left: 16px;
-    font-size: 11px;
-    line-height: 1.7;
+  .check.off {
+    cursor: not-allowed;
     color: var(--faint);
   }
 

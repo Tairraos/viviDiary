@@ -23,10 +23,10 @@ export async function pickFolder(): Promise<string | null> {
   }
 }
 
-/** 真的导入：只读源目录，不移动、不删除 */
-export async function importFolder(path: string): Promise<ImportReport> {
+/** 真的导入：只读源目录，不移动、不删除。`autoTitle` 由弹层的勾选框给 */
+export async function importFolder(path: string, autoTitle: boolean): Promise<ImportReport> {
   try {
-    return await api.importFolder(path)
+    return await api.importFolder(path, autoTitle)
   } catch (e) {
     throw toAppError(e)
   }

@@ -16,8 +16,25 @@ pub struct ImportReport {
     pub attachments: usize,
     pub skipped: usize,
     pub ignored: usize,
+    /// 没有标题、靠 LLM 起出来的篇数
+    pub titled: usize,
+    /// 没有标题又没勾「自动生成标题」而被跳过的文件数
+    pub untitled: usize,
     pub notes: Vec<String>,
     pub first_date: Option<String>,
+}
+
+/// 给一段正文要一个标题。没配 LLM、正文是空的、模型没给出可用标题，都返回 `None`——
+/// 这几种情况都不该算失败：调用方照常导入，只是标题空着。
+async fn auto_title(state: &AppState, body: &str) -> Option<std::result::Result<String, String>> {
+    if body.trim().is_empty() {
+        return None;
+    }
+    let settings = state.read_settings();
+    if !settings.llm_ready() {
+        return None;
+    }
+    Some(crate::llm::suggest_title(&settings, body).await.map_err(|e| e.to_string()))
 }
 
 /// 读文字正文。`.md` 带 front-matter 就只取正文；换行统一成 LF。
@@ -59,7 +76,7 @@ fn existing_on(root: &Path, date: &str) -> Vec<(String, String, String)> {
     out
 }
 
-pub async fn apply(state: &AppState, dir: &Path) -> Result<ImportReport> {
+pub async fn apply(state: &AppState, dir: &Path, auto_titled: bool) -> Result<ImportReport> {
     let scan: Scan = import::scan(dir)?;
     let root = state.root()?;
     let mut report = ImportReport {
@@ -68,7 +85,24 @@ pub async fn apply(state: &AppState, dir: &Path) -> Result<ImportReport> {
         ..Default::default()
     };
 
-    for (date, day) in import::group(scan.docs, scan.media) {
+    // 没标题的文件：勾了「自动生成标题」就进来（起标题在后面逐篇做），没勾就计数跳过。
+    // 不静默吞掉——用户看不见「少了 3 篇」会以为导入坏了。
+    let (docs, untitled) = import::split_untitled(scan.docs, auto_titled);
+    report.untitled = untitled.len();
+    if !untitled.is_empty() {
+        let names: Vec<String> = untitled
+            .iter()
+            .take(3)
+            .map(|d| d.path.file_name().unwrap_or_default().to_string_lossy().to_string())
+            .collect();
+        report.notes.push(format!(
+            "跳过 {} 个只有日期、没有标题的文件（{}）；勾选「自动生成标题」可导入",
+            untitled.len(),
+            names.join("、")
+        ));
+    }
+
+    for (date, day) in import::group(docs, scan.media) {
         let existing = existing_on(&root, &date);
         // 媒体挂到当天的第一篇：优先本次新导入的第一篇，其次已有的第一篇，最后才新建
         let mut target: Option<String> = None;
@@ -81,11 +115,24 @@ pub async fn apply(state: &AppState, dir: &Path) -> Result<ImportReport> {
                     continue;
                 }
             };
-            if existing.iter().any(|(_, t, b)| *t == doc.title && *b == body) {
+            let mut title = doc.title.clone();
+            if title.is_empty() {
+                match auto_title(state, &body).await {
+                    Some(Ok(t)) => {
+                        title = t;
+                        report.titled += 1;
+                    }
+                    Some(Err(e)) => {
+                        report.notes.push(format!("{}：起标题失败（{e}）", doc.path.display()))
+                    }
+                    None => {}
+                }
+            }
+            if existing.iter().any(|(_, t, b)| *t == title && *b == body) {
                 report.skipped += 1;
                 continue;
             }
-            match crate::commands_entry::create_entry_at(state, &date, &doc.title, &body) {
+            match crate::commands_entry::create_entry_at(state, &date, &title, &body) {
                 Ok(created) => {
                     report.entries += 1;
                     report.first_date.get_or_insert_with(|| date.clone());
