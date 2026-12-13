@@ -113,7 +113,7 @@
         >
           <Icon name={mode === 'wysiwyg' ? 'file-code-2' : 'pen-line'} size={15} />
         </button>
-        <!-- 草稿还没落盘，没有可删的东西 -->
+        <!-- 没打开日记就没有可删的东西 -->
         {#if workspace.activeId}
           <button
             class="tbtn"

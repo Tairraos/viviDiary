@@ -91,7 +91,7 @@ export class Workspace {
     await ops.createOn(this, date)
   }
 
-  /** 改这篇日记的日期（草稿则顺带把日期定下来、落盘） */
+  /** 改这篇日记的日期：文件、附件、历史、索引、版本一起搬 */
   async setDate(date: string) {
     await ops.setDate(this, date)
   }
