@@ -158,7 +158,6 @@
       <span>{chars} 字</span>
       <span class:dirty={workspace.dirty}>{saveState}</span>
       <span>{assets.length} 个附件</span>
-      <span class="id">{workspace.activeId ?? ''}</span>
     </footer>
   </div>
 
@@ -269,11 +268,6 @@
 
   footer .dirty {
     color: var(--accent);
-  }
-
-  .id {
-    margin-left: auto;
-    font-family: var(--font-code);
   }
 
   .placeholder {
