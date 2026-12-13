@@ -14,7 +14,10 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     steps:
+      # 同上：按 ref 取件，不按裸 sha
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || 'master' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -30,7 +33,10 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     steps:
+      # 同上：按 ref 取件，不按裸 sha
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || 'master' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -46,7 +52,10 @@ jobs:
     name: build
     runs-on: macos-14
     steps:
+      # 同上：按 ref 取件，不按裸 sha
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || 'master' }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
