@@ -13,7 +13,8 @@
 <ul class="rules">
   <li>文字：<code>YYYY-MM-DD 标题.md</code> 或 <code>.txt</code>，一篇文件即一篇日记</li>
   <li>
-    媒体：<code>YYYY-MM-DD 序号.jpg</code> / <code>.png</code> / <code>.mp4</code>，按序号排进当天第一篇的附件栏
+    媒体：<code>YYYY-MM-DD 序号.jpg</code> / <code>.png</code> /
+    <code>.mp4</code>，按序号排进当天第一篇的附件栏
   </li>
   <li>源文件夹只读：不移动、不删除、不改名；同一天同标题同正文不会重复导入</li>
 </ul>

@@ -83,11 +83,15 @@
       </div>
       <div class="line">
         <span class="k">附件</span>
-        <span class="v">{space ? `${space.attachments} 个 · ${formatBytes(space.attachment_bytes)}` : '—'}</span>
+        <span class="v">
+          {space ? `${space.attachments} 个 · ${formatBytes(space.attachment_bytes)}` : '—'}
+        </span>
       </div>
       <div class="line">
         <span class="k">本地版本</span>
-        <span class="v">{space ? `${space.version_count} 份 · ${formatBytes(space.version_bytes)}` : '—'}</span>
+        <span class="v">
+          {space ? `${space.version_count} 份 · ${formatBytes(space.version_bytes)}` : '—'}
+        </span>
       </div>
       <div class="line">
         <span class="k">回收站 / 索引</span>
@@ -96,7 +100,9 @@
         </span>
       </div>
       <p class="note">
-        日记与附件在你选的日记目录里；本地版本在 <code>~/.viviDiary/versions</code>（不进云盘）；索引可随时重建。
+        日记与附件在你选的日记目录里；本地版本在 <code>
+          ~/.viviDiary/versions
+        </code>（不进云盘）；索引可随时重建。
       </p>
     </section>
 
@@ -110,11 +116,7 @@
 
       <!-- 只有日期没标题的文件平时会被跳过；勾上这里就让 LLM 给它们起一个 -->
       <label class="check" class:off={!llmReady}>
-        <input
-          type="checkbox"
-          bind:checked={autoTitle}
-          disabled={!llmReady || busy}
-        />
+        <input type="checkbox" bind:checked={autoTitle} disabled={!llmReady || busy} />
         <span class="name">自动生成标题</span>
         <span class="sub">
           {llmReady

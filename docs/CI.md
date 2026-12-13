@@ -96,6 +96,7 @@
 | 2026-12-13 | 空间管理弹层拆出 `ImportSummary.svelte`（命名约定 + 导入结果） | 加勾选框后 `SpaceDialog.svelte` 345 行 > R3 的 300，按域拆而不是抬阈值 |
 | 2026-12-13 | 版本升到 **1.0.0**：需求 V1–V17 全部落地、能力集稳定（文件即日记、三视图、附件、版本、导入、LLM 起标题），此后按 SemVer 走 minor / patch | 用户明确「升级到 1.0.0」；0.x 阶段用来改核心结构，1.0 之后改行为要写迁移 |
 | 2026-12-13 | **工作流每个 job 在 checkout 前先 `git config --global init.defaultObjectFormat sha256`**：本仓库是 SHA-256 对象格式，runner 的 git 默认 init 成 sha1，checkout 直接 `mismatched algorithms: client sha1; server sha256` | 远端仓库格式改不了（`git push` 回 sha1 会被拒：`the receiving end does not support this repository's hash algorithm`），本地转 sha1 也推不上去；改 runner 的默认 init 格式是唯一不动历史、不动仓库名的解法 |
+| 2026-12-13 | CI 修两处阻断开跑的问题：`pnpm/action-setup` 去掉 `version: 10`（版本由 `package.json` 的 `packageManager` 定，两处并存会 `ERR_PNPM_BAD_PM_VERSION`）；`runs-on: macos-14` → `macos-15`（`macos-14` 已下线，注释报 `configuration 'macos-14-arm64-us-default' is not supported`，作业被直接 cancel） | 这两条都是「第一次真正跑起来」才暴露的配置债，之前所有运行都死在 checkout，从没走到它们 |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

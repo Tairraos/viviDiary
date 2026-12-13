@@ -145,8 +145,9 @@
 
   <p class="note">
     兼容 OpenAI 的 <code>/chat/completions</code>；地址少写 <code>/v1</code> 会自动补上并写回。
-    测连通会真发一次请求：「写一首 3 行中文小诗，以雨天为题材」——太短的提示词会被不少服务的风控挡成假失败。
-    只发正文（最多 4000 字），密钥存在本机 <code>~/.viviDiary/settings.json</code>（权限 600），不进云盘。
+    测连通会真发一次请求：「写一首 3
+    行中文小诗，以雨天为题材」——太短的提示词会被不少服务的风控挡成假失败。 只发正文（最多 4000
+    字），密钥存在本机 <code>~/.viviDiary/settings.json</code>（权限 600），不进云盘。
   </p>
 </section>
 

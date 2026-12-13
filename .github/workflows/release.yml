@@ -37,7 +37,7 @@ jobs:
   build-macos-arm64:
     name: build / macOS arm64
     needs: guard
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       # 本仓库是 SHA-256 对象格式：runner 的 git 默认 init 成 sha1，
       # actions/checkout 一进去就 `mismatched algorithms`。让它默认 sha256 即可。
@@ -45,9 +45,8 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
 
+      # 版本由 package.json 的 packageManager 定，这里再写一遍会 ERR_PNPM_BAD_PM_VERSION
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
