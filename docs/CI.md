@@ -97,6 +97,8 @@
 | 2026-12-13 | 版本升到 **1.0.0**：需求 V1–V17 全部落地、能力集稳定（文件即日记、三视图、附件、版本、导入、LLM 起标题），此后按 SemVer 走 minor / patch | 用户明确「升级到 1.0.0」；0.x 阶段用来改核心结构，1.0 之后改行为要写迁移 |
 | 2026-12-13 | **工作流每个 job 在 checkout 前先 `git config --global init.defaultObjectFormat sha256`**：本仓库是 SHA-256 对象格式，runner 的 git 默认 init 成 sha1，checkout 直接 `mismatched algorithms: client sha1; server sha256` | 远端仓库格式改不了（`git push` 回 sha1 会被拒：`the receiving end does not support this repository's hash algorithm`），本地转 sha1 也推不上去；改 runner 的默认 init 格式是唯一不动历史、不动仓库名的解法 |
 | 2026-12-13 | CI 修两处阻断开跑的问题：`pnpm/action-setup` 去掉 `version: 10`（版本由 `package.json` 的 `packageManager` 定，两处并存会 `ERR_PNPM_BAD_PM_VERSION`）；`runs-on: macos-14` → `macos-15`（`macos-14` 已下线，注释报 `configuration 'macos-14-arm64-us-default' is not supported`，作业被直接 cancel） | 这两条都是「第一次真正跑起来」才暴露的配置债，之前所有运行都死在 checkout，从没走到它们 |
+| 2026-12-14 | 新增启动锁：`lock.rs`（`LAContext.evaluatePolicy`，策略 `deviceOwnerAuthentication`）+ `commands_lock.rs`（`lock_state` / `unlock` / `lock_now`）+ `AppState.locked` 闸门 + 前端 `runtime/lock.svelte.ts`、`LockScreen.svelte`；菜单加「锁定」`Cmd+L` | 用户要求「双击 App 就能看日记」这个口子要堵上。选带密码回退的策略而不是纯生物识别，是因为纯生物识别在「没录指纹 / 外接键盘 / 指纹被锁」时会把人关在门外；不自己存密码就没有「忘记应用密码」这条死路 |
+| 2026-12-14 | 锁屏页替代整个界面（不是遮罩），并把闸门放在 `AppState::root()` | 只靠界面挡等于没挡：devtools 里硬调一个命令就绕过；闸门放在所有读盘命令的必经之路上，锁定时才真的读不到 |
 
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

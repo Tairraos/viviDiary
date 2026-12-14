@@ -1,6 +1,6 @@
 [package]
 name = "vividiary"
-version = "1.0.0"
+version = "1.1.0"
 description = "viviDiary — macOS 本地优先的 Markdown 日记应用"
 authors = ["xiaole"]
 edition = "2021"
@@ -30,6 +30,12 @@ zstd = "0.14.5"
 base64 = "0.23.1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 zip = { version = "8", default-features = false, features = ["deflate"] }
+# 启动锁：LocalAuthentication 是 ObjC 框架，走 objc2 的绑定；
+# block2 用来接 evaluatePolicy 的回调
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSError"] }
+objc2-local-authentication = "0.3"
+block2 = "0.6"
 
 [profile.release]
 codegen-units = 1

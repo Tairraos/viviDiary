@@ -36,7 +36,7 @@ pnpm build          # 前端构建
 pnpm check          # svelte-check 类型检查
 pnpm lint           # eslint
 pnpm test           # 结构门禁 + 前端单测
-cd src-tauri && cargo test   # Rust 单测（66 个，覆盖 V1–V17）
+cd src-tauri && cargo test   # Rust 单测（67 个，覆盖 V1–V18）
 pnpm arch           # 只跑结构门禁
 pnpm guard:version  # 三处版本号一致性
 pnpm release:local  # 升版本 + 构建 .app → release/

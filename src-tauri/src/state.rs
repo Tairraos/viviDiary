@@ -4,6 +4,7 @@ use crate::error::{AppError, Result};
 use crate::index::Index;
 use crate::settings::Settings;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
@@ -14,6 +15,10 @@ pub struct AppState {
     pub config: PathBuf,
     pub settings: Mutex<Settings>,
     pub index: Mutex<Index>,
+    /// 启动锁：为真时 `root()` 直接拒绝，所有读盘命令一起被挡住。
+    /// 用 AtomicBool 而不是 Mutex<bool>——它只在「启动 / 解锁 / 手动锁」三处翻转，
+    /// 读取却发生在每条命令上。
+    locked: AtomicBool,
 }
 
 impl AppState {
@@ -39,6 +44,7 @@ impl AppState {
         }
 
         let settings = Settings::load(&current);
+        let settings_root_is_set = settings.root_dir.is_some();
         let index = Index::open(&support.join("index.db"))?;
 
         // 0.1.12 及更早把版本内容压在 SQLite 里，这里搬成 `~/.viviDiary/versions` 下的文件。
@@ -56,11 +62,17 @@ impl AppState {
             }
         }
 
+        // 有日记目录才值得锁；首次启动的欢迎页里没有任何内容可看。
+        // 机器根本做不了设备所有者认证（没指纹也没登录密码）时也直接放行，
+        // 不然就是把用户锁在自己家门外。
+        let locked = settings_root_is_set && crate::lock::is_supported();
+
         Ok(AppState {
             support,
             config,
             settings: Mutex::new(settings),
             index: Mutex::new(index),
+            locked: AtomicBool::new(locked),
         })
     }
 
@@ -83,7 +95,20 @@ impl AppState {
         Ok(normalized)
     }
 
+    /// 是否还在锁定状态
+    pub fn is_locked(&self) -> bool {
+        self.locked.load(Ordering::SeqCst)
+    }
+
+    pub fn set_locked(&self, locked: bool) {
+        self.locked.store(locked, Ordering::SeqCst);
+    }
+
+    /// 所有读盘路径的总闸门：锁着就一律拒绝，不靠界面挡。
     pub fn root(&self) -> Result<PathBuf> {
+        if self.is_locked() {
+            return Err(AppError::Locked("先解锁再读日记".into()));
+        }
         self.read_settings().root()
     }
 

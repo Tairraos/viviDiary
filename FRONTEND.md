@@ -14,6 +14,7 @@
 | 历史（本地快照 + 云端周版本）、面板开关 | `runtime/history.svelte.ts` | 两份来源不同的历史要一起展示；恢复动作只返回 `Entry`，落状态统一在 workspace |
 | 未下载文件计数、启动弹窗、下载复查 | `runtime/pending.svelte.ts` | 下载是异步的，复查节奏集中在一处 |
 | 窗口显示（首屏就绪后再 show） | `runtime/window.ts` | 与 Tauri 窗口打交道的唯一一处 |
+| 启动锁（锁定、支持与否、忙碌、错误） | `runtime/lock.svelte.ts` | 锁着的时候界面只该有锁屏页，这个判断必须和「能不能读盘」同时成立；后端另有闸门兜底 |
 | 提示条 | `runtime/toasts.svelte.ts` | 全局单例 |
 | AI 起标题的请求与忙碌标记 | `runtime/title-ai.ts`（`aiBusy` 字段在 Workspace 上） | 它需要网络、会失败、有忙闲；Workspace 只想知道「标题该改成什么」 |
 | 侧栏折叠、lightbox 下标、面板开关 | 组件内 `$state` | 纯 UI 局部状态，不进 store |

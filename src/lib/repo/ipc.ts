@@ -11,6 +11,7 @@ import type {
   FontCatalog,
   ImportReport,
   LoadedEntry,
+  LockState,
   ModelList,
   PendingScan,
   ProbeReport,
@@ -39,6 +40,14 @@ export const api = {
   deleteEntry: (id: string) => invoke<void>('delete_entry', { id }),
   searchEntries: (query: string, limit?: number) =>
     invoke<SearchHit[]>('search_entries', { query, limit }),
+
+  // 启动锁
+  /** 锁着没有、这台机器支不支持 */
+  lockState: () => invoke<LockState>('lock_state'),
+  /** 弹系统面板做一次认证（Touch ID，失败可回退 Mac 登录密码） */
+  unlock: () => invoke<void>('unlock'),
+  /** 手动上锁（菜单「锁定」/ Cmd+L） */
+  lockNow: () => invoke<void>('lock_now'),
 
   /** 用一篇正文换一个标题（需要先在设置里配好 LLM） */
   suggestTitle: (body: string) => invoke<string>('suggest_title', { body }),

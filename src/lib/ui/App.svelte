@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { listenFileDrop } from '../runtime/dragdrop.ts'
+  import { lock } from '../runtime/lock.svelte.ts'
   import { selectAllContent } from '../runtime/format.ts'
   import { listenMenu, type MenuAction } from '../runtime/menu.ts'
   import { pending } from '../runtime/pending.svelte.ts'
@@ -8,6 +9,7 @@
   import { revealWindow } from '../runtime/window.ts'
   import { workspace } from '../runtime/workspace.svelte.ts'
   import Editor from './Editor.svelte'
+  import LockScreen from './LockScreen.svelte'
   import PendingDialog from './PendingDialog.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import SpaceDialog from './SpaceDialog.svelte'
@@ -16,6 +18,8 @@
   import Welcome from './Welcome.svelte'
 
   let booting = $state(true)
+  /** 会话级初始化（文件监听、未下载扫描）只做一次：解锁前后都要经过它 */
+  let started = false
   let stopDrop: (() => void) | null = null
   let stopMenu: (() => void) | null = null
 
@@ -35,7 +39,9 @@
     // 无论加载成功、抛错还是超时，都必须走到 show()：宁可直接看到报错界面，也不要「没有窗口」。
     const boot = (async () => {
       await settings.load()
-      if (settings.hasRoot) await workspace.refresh()
+      // 锁着就别读盘：refresh 会打到后端闸门上，白跑一趟还会在控制台留一条错
+      await lock.boot()
+      if (!lock.locked && settings.hasRoot) await workspace.refresh()
     })()
     // 超时后 boot 仍可能稍后成功（数据照样会通过 store 反应到界面），错误在这里就地消化
     const settled = boot.catch((e) => console.error('[viviDiary] 启动加载失败', e))
@@ -49,11 +55,32 @@
     }
     stopDrop = await listenFileDrop()
     stopMenu = await listenMenu(act)
-    workspace.startWatching()
     window.addEventListener('blur', onWindowBlur)
-    // 启动扫一遍未下载文件；有就弹窗（勾过「以后不提醒」则静静亮菜单项）
-    void pending.boot()
+    // 锁屏时先不做会话级初始化：没有解锁就没有目录可监听、没有文件可扫描
+    if (!lock.locked) await startSession()
   })
+
+  /** 解锁之后才算上班：拉列表、建监听、扫未下载。重复调用只生效一次 */
+  async function startSession() {
+    if (started) return
+    started = true
+    if (settings.hasRoot) await workspace.refresh()
+    workspace.startWatching()
+    // 扫一遍未下载文件；有就弹窗（勾过「以后不提醒」则静静亮菜单项）
+    void pending.boot()
+  }
+
+  /** 锁屏页解锁成功后的接续动作 */
+  async function afterUnlocked() {
+    await startSession()
+  }
+
+  /** 手动上锁（菜单「锁定」/ Cmd+L）：先落盘拍版本，再翻闸门 */
+  async function lockSession() {
+    if (lock.locked) return
+    await workspace.endSession()
+    await lock.lockNow()
+  }
 
   onDestroy(() => {
     workspace.stopWatching()
@@ -87,7 +114,8 @@
     lastAction = action
     lastAt = now
 
-    if (action === 'new_entry') void workspace.newEntry()
+    if (action === 'lock') void lockSession()
+    else if (action === 'new_entry') void workspace.newEntry()
     else if (action === 'save') workspace.saveNow()
     else if (action === 'search') void switchToSearch()
     else if (action === 'settings') settings.panelOpen = true
@@ -119,10 +147,13 @@
     n: 'new_entry',
     ',': 'settings',
     a: 'select_all',
+    l: 'lock',
   }
 
   function onkeydown(e: KeyboardEvent) {
     if (!(e.metaKey || e.ctrlKey)) return
+    // 锁着的时候除了「解锁」什么都不该响应
+    if (lock.locked) return
     const key = e.key.toLowerCase()
     if (key === 'e') {
       e.preventDefault()
@@ -140,6 +171,8 @@
 
 {#if booting}
   <div class="boot">正在载入…</div>
+{:else if lock.locked}
+  <LockScreen onunlocked={afterUnlocked} />
 {:else if !settings.hasRoot}
   <Welcome />
 {:else}
@@ -149,15 +182,16 @@
   </div>
 {/if}
 
-{#if settings.panelOpen}
+<!-- 锁屏时这些浮层一律不挂载：内容不该以任何形式出现在锁屏背后 -->
+{#if !booting && !lock.locked && settings.panelOpen}
   <SettingsPanel />
 {/if}
 
-{#if settings.spaceOpen}
+{#if !booting && !lock.locked && settings.spaceOpen}
   <SpaceDialog />
 {/if}
 
-{#if pending.promptOpen}
+{#if !booting && !lock.locked && pending.promptOpen}
   <PendingDialog />
 {/if}
 

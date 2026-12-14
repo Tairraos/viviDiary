@@ -21,6 +21,8 @@ pub enum AppError {
     /// 外部服务请求失败（LLM 探活、模型列表等）。单独一类：它不是「参数错」，
     /// 提示条里也不该出现「参数不合法：」这种前缀
     Net(String),
+    /// 还在锁定状态。单独一类是为了让前端能认出「这不是故障，是没解锁」
+    Locked(String),
 }
 
 impl AppError {
@@ -34,6 +36,7 @@ impl AppError {
             AppError::NotFound(_) => "not_found",
             AppError::Invalid(_) => "invalid",
             AppError::Net(_) => "net",
+            AppError::Locked(_) => "locked",
         }
     }
 
@@ -53,6 +56,8 @@ impl fmt::Display for AppError {
             AppError::NotFound(m) => write!(f, "未找到：{m}"),
             AppError::Invalid(m) => write!(f, "参数不合法：{m}"),
             AppError::Net(m) => write!(f, "{m}"),
+            // 解锁失败的文案（「已取消」「指纹不匹配」）本身就是完整句子，不加前缀
+            AppError::Locked(m) => write!(f, "{m}"),
         }
     }
 }

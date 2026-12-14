@@ -7,6 +7,7 @@ pub mod commands_entry;
 pub mod commands_entry_date;
 pub mod commands_history;
 pub mod commands_import;
+pub mod commands_lock;
 pub mod commands_maint;
 pub mod commands_media;
 pub mod commands_pending;
@@ -22,6 +23,7 @@ pub mod image;
 pub mod index;
 pub mod llm;
 pub mod llm_probe;
+pub mod lock;
 pub mod pending;
 pub mod settings;
 pub mod state;
@@ -46,6 +48,9 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<MenuHandles> {
     let search = MenuItemBuilder::with_id("search", "搜索")
         .accelerator("CmdOrCtrl+F")
         .build(app)?;
+    let lock_now = MenuItemBuilder::with_id("lock", "锁定")
+        .accelerator("CmdOrCtrl+L")
+        .build(app)?;
     let prefs = MenuItemBuilder::with_id("settings", "设置…")
         .accelerator("CmdOrCtrl+,")
         .build(app)?;
@@ -60,6 +65,8 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<MenuHandles> {
 
     let app_menu = SubmenuBuilder::new(app, "viviDiary")
         .item(&PredefinedMenuItem::about(app, Some("关于 viviDiary"), None)?)
+        .separator()
+        .item(&lock_now)
         .separator()
         .item(&PredefinedMenuItem::hide(app, Some("隐藏 viviDiary"))?)
         .item(&PredefinedMenuItem::hide_others(app, Some("隐藏其他"))?)
@@ -139,6 +146,9 @@ pub fn run() {
             commands_settings::save_settings,
             commands_settings::pick_root_folder,
             commands_settings::list_fonts,
+            commands_lock::lock_state,
+            commands_lock::unlock,
+            commands_lock::lock_now,
             commands_ai::suggest_title,
             commands_ai::fetch_models,
             commands_ai::test_llm,

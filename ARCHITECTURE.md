@@ -37,6 +37,7 @@ ui  →  runtime  →  service  →  repo  →  config  →  types
 | 未下载文件 | `src-tauri/src/pending.rs` | 扫 `.icloud` 占位桩（正文/历史/归档三目录）、`brctl download` 触发 |
 | 设置 | `src-tauri/src/settings.rs` | `~/.viviDiary/settings.json`（含旧路径迁移、写盘后 chmod 600）、主题、字号级别/侧栏宽度夹取、LLM 三项 + `llm_ready()` |
 | AI 起标题 | `src-tauri/src/llm.rs` | OpenAI 兼容 `/chat/completions`、reqwest + rustls、30s 超时、正文截 4000 字、输出只取第一行并清洗到 ≤32 字；请求器 `client()` / `chat()` 与探活共用 |
+| 启动锁 | `src-tauri/src/lock.rs` + `commands_lock.rs` | `LAContext.evaluatePolicy(deviceOwnerAuthentication)`：Touch ID 优先、可回退登录密码；闸门在 `AppState::root()`（锁着就返回 `Locked`），界面锁屏页只负责让人解锁 |
 | 配置期探活 | `src-tauri/src/llm_probe.rs` | `url_candidates`（缺版本段才补 `/v1`）、`list_models`（`GET /models`，三种返回形状）、`test_chat`（固定三行小诗，避开测活风控） |
 | 导入扫描 | `src-tauri/src/import.rs` | 文件名解析（`YYYY-MM-DD 标题.md` / `YYYY-MM-DD 序号.jpg`）、递归扫描跳过隐藏目录与内部目录、按日期分组 |
 | 导入执行 | `src-tauri/src/import_run.rs` | 按日建条目 + 挂附件 + 跳过已存在 + 汇总报告；**只读源目录**，写盘走 `create_entry_at` / `attach_to` 同一条路径 |
@@ -110,6 +111,18 @@ workspace.#armSnapshot（每小时，有更新才留）
   → history::write_weekly（同周覆盖，iCloud 端只留周版本）
   → versions::snapshot(sha256 去重 → zstd → ~/.viviDiary/versions/<sha>.zst)
   → versions::prune（GFS：≤1h 留 1、≤1d 每小时 1、≤7d 每天 1、更早每周 1 且 ≤3）
+```
+
+**启动 / 解锁**
+
+```
+启动 → Rust: AppState::new 决定初始 locked（有日记目录 且 机器支持设备所有者认证）
+     → 前端 lock.boot() 拿到 {locked, supported}
+  locked: 只渲染 LockScreen，立刻调 unlock
+    → Rust: spawn_blocking(lock::authenticate) → LAContext 弹系统面板（Touch ID / 登录密码）
+    → 通过：locked = false → 前端拉列表、建监听、扫未下载
+  unlocked: 直接拉列表出主界面
+Cmd+L / 菜单「锁定」 → workspace.endSession()（落盘 + 拍版本）→ lock_now → locked = true
 ```
 
 **粘贴一张图片**

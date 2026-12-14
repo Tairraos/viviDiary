@@ -116,6 +116,14 @@ export interface ProbeReport {
   sample: string
 }
 
+/** 启动锁的状态 */
+export interface LockState {
+  /** 现在锁着吗 */
+  locked: boolean
+  /** 这台机器能不能做设备所有者认证；为假时界面不显示锁屏 */
+  supported: boolean
+}
+
 /** 空间管理里显示的占用 */
 export interface SpaceReport {
   entries: number
@@ -170,7 +178,8 @@ export type ViewMode = 'tree' | 'calendar' | 'search'
 
 /** 命令失败时的序列化形态；kind 用于分派，message 直接给人看。 */
 export interface AppError {
-  kind: 'io' | 'db' | 'yaml' | 'image' | 'media_in_body' | 'not_found' | 'invalid' | 'net'
+  kind:
+    'io' | 'db' | 'yaml' | 'image' | 'media_in_body' | 'not_found' | 'invalid' | 'net' | 'locked'
   message: string
 }
 
