@@ -100,5 +100,7 @@
 | 2026-12-14 | 新增启动锁：`lock.rs`（`LAContext.evaluatePolicy`，策略 `deviceOwnerAuthentication`）+ `commands_lock.rs`（`lock_state` / `unlock` / `lock_now`）+ `AppState.locked` 闸门 + 前端 `runtime/lock.svelte.ts`、`LockScreen.svelte`；菜单加「锁定」`Cmd+L` | 用户要求「双击 App 就能看日记」这个口子要堵上。选带密码回退的策略而不是纯生物识别，是因为纯生物识别在「没录指纹 / 外接键盘 / 指纹被锁」时会把人关在门外；不自己存密码就没有「忘记应用密码」这条死路 |
 | 2026-12-14 | 锁屏页替代整个界面（不是遮罩），并把闸门放在 `AppState::root()` | 只靠界面挡等于没挡：devtools 里硬调一个命令就绕过；闸门放在所有读盘命令的必经之路上，锁定时才真的读不到 |
 
+| 2026-12-25 | App Bundle 补本地化声明：`src-tauri/Info.plist` 写 `CFBundleLocalizations = [zh-Hans, en]`；`src-tauri/infoplist/{zh-Hans,en}.lproj/InfoPlist.strings` 经 `bundle.macOS.files` 显式映射到 `Resources/` | 编辑区右键菜单由 WKWebView 原生生成，之前 bundle 只有 `CFBundleDevelopmentRegion = English`、无任何 `.lproj`，macOS 视为纯英文 App，系统注入项（右键菜单、`NSOpenPanel` 按钮）全部回退英文；原因是必须让 bundle 声明支持中文，而不是去接管右键菜单 |
+
 > 在受限沙箱里清理可能被拒绝，脚本会打印 `WARN 未能删除 …` 但**不影响产物**。
 > 退出后在普通终端执行 `pnpm clean:l1` 即可补齐。

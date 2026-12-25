@@ -198,6 +198,7 @@ macOS 本地优先的 Markdown 日记应用。日记以**纯文件**存放在你
 - **代码等宽字体**单独配置。
 - 侧栏、附件栏、状态栏**不跟随**正文字号变化——正文放大不该把导航也撑开。
 - 界面配色由用户显式选择，不跟随系统（想要深色就点一下，不用去改系统设置）。
+- 系统注入的界面（WebView 右键菜单、选文件夹对话框的按钮）跟随系统语言：bundle 用 `CFBundleLocalizations = [zh-Hans, en]` + `zh-Hans.lproj` / `en.lproj` 声明支持中文（2026-12-25 补，之前缺少声明会被 macOS 当成纯英文 App）。
 - 设置持久化到 `~/.viviDiary/settings.json`（含 LLM 密钥，权限 600），重启恢复；本地历史版本在 `~/.viviDiary/versions/`；全文索引仍在 `~/Library/Application Support/`，删掉可重建。
 
 ### 8. 可靠性
